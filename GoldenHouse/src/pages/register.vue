@@ -1,0 +1,233 @@
+<script setup>
+import { ref } from 'vue';
+import axios from 'axios';
+import { useRouter } from 'vue-router';
+
+const router = useRouter();
+
+// Biến lưu dữ liệu người dùng nhập
+const email = ref('');
+const Phonenumber = ref('');
+const username = ref('');
+const name = ref('');
+const password = ref('');
+const confirmPassword = ref('');
+
+// Trạng thái ẩn/hiện mật khẩu
+const isShowPass = ref(false);
+const isShowConfirmPass = ref(false);
+//lưu lỗi định dạng gmail
+const emailError = ref('');
+
+// hàm kiểm tra gmail
+const validateEmail = () => {
+  if(email.value.includes(' ')) {
+    emailError.value = "Gmail không được chứa dấu cách ";
+    return false;
+  }
+  // 2. Kiểm tra xem có kết thúc bằng @gmail.com không
+    else if (!email.value.endsWith('@gmail.com')) {
+        emailError.value = "Vui lòng nhập đúng định dạng đuôi @gmail.com";
+        return false;
+    } 
+    // Nếu đúng hết thì xóa lỗi
+    else {
+        emailError.value = "";
+        return true;
+    }
+};
+
+function filternumer(event) {
+  const input = event.target;
+
+  input.value = input.value
+    .replace(/[^0-9]/g, '')
+    .slice(0, 10);
+  Phonenumber.value = input.value;
+}
+
+const handleRegister = async () => {
+    //kiểm tra gmail
+    if (!validateEmail()) {
+      return;
+    }
+
+    // 1. Kiểm tra xác nhận mật khẩu có khớp không
+    if (password.value !== confirmPassword.value) {
+        alert("Mật khẩu xác nhận không trùng khớp!");
+        return; // Dừng lại, không gửi lên server
+    }
+
+    // 2. Nếu khớp thì gửi lên Backend
+    try {
+        const response = await axios.post('http://localhost:5000/api/register', {
+            email: email.value,
+            username: username.value,
+            name: name.value,
+            password: password.value,
+            phonenumber: Phonenumber.value
+        });
+
+        if (response.data.success) {
+            alert("Đăng ký thành công! Đang chuyển hướng đến trang Đăng nhập...");
+            router.push('/login'); // Đá người dùng về trang đăng nhập
+        }
+    } catch (error) {
+        alert(error.response?.data?.message || "Đăng ký thất bại");
+    }
+};
+</script>
+
+<template>
+  <section>
+    <div class="mail_register">
+      <h2 class="heading">Đăng ký tài khoản</h2>
+      <form @submit.prevent="handleRegister">
+        
+        <div class="input_group">
+          <p><b>Gmail</b></p>
+          <div class="input_wrapper">
+            <input class="from_input" type="email" placeholder="Nhập Gmail" v-model="email" required>
+            <i class="fa-solid fa-envelope"></i>
+          </div>
+        </div>
+
+        <div class="input_group">
+          <p><b>Số Điện Thoại</b></p>
+          <div class="input_wrapper">
+            <input class="from_input" type="text" placeholder="Nhập số điện thoại" v-model="Phonenumber" required @input="filternumer">
+            <i class="fa-solid fa-phone"></i>
+          </div>
+        </div>
+
+        <div class="input_group">
+          <p><b>Tên đăng nhập </b></p>
+          <div class="input_wrapper">
+            <input class="from_input" type="text" placeholder="Tên đăng nhập" v-model="username" required>
+            <i class="fa-solid fa-user"></i>
+          </div>
+        </div>
+
+        <div class="input_group">
+          <p><b>Tên tài khoản </b></p>
+          <div class="input_wrapper">
+            <input class="from_input" type="text" placeholder="Tên tài khoản " v-model="name" required>
+            <i class="fa-solid fa-user"></i>
+          </div>
+        </div>
+
+        <div class="input_group">
+          <p><b>Mật khẩu</b></p>
+          <div class="input_wrapper">
+            <input class="from_input" :type="isShowPass ? 'text' : 'password'" placeholder="Mật khẩu" v-model="password" required>
+            <i class="fa-solid cursor-pointer" :class="isShowPass ? 'fa-eye-slash' : 'fa-eye'" @click="isShowPass = !isShowPass"></i>
+          </div>
+        </div>
+
+        <div class="input_group">
+          <p><b>Nhập lại mật khẩu</b></p>
+          <div class="input_wrapper">
+            <input class="from_input" :type="isShowConfirmPass ? 'text' : 'password'" placeholder="Nhập lại mật khẩu" v-model="confirmPassword" required>
+            <i class="fa-solid cursor-pointer" :class="isShowConfirmPass ? 'fa-eye-slash' : 'fa-eye'" @click="isShowConfirmPass = !isShowConfirmPass"></i>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-submit">Đăng ký</button>
+        <router-link class="login-link" to="/login">Đã có tài khoản? Đăng nhập ngay</router-link>
+      </form>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+section {
+  background-image: url('../assets/img/background_login.png'); /* Sửa lại ảnh nền nếu cần */
+  background-size: cover;
+  background-position: center;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mail_register {
+  width: 100%;
+  max-width: 500px;
+  margin: 100px auto;
+  padding: 30px;
+  border: 1px solid #000000;
+  border-radius: 5px;
+  background-color: rgba(255, 255, 255, 0.6);
+  box-shadow: 0 0 20px gray;
+}
+
+.heading {
+  text-align: center;
+  text-transform: uppercase;
+  margin-bottom: 20px;
+}
+
+.input_group {
+  padding-bottom: 15px;
+}
+
+.input_group p {
+  margin: 0 0 5px 0;
+}
+
+.input_wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.from_input {
+  width: 100%;
+  padding: 10px;
+  padding-right: 35px; /* Chừa khoảng trống bên phải cho icon */
+  border-radius: 5px;
+  border: 1px solid #ccc;
+  outline: none;
+  box-sizing: border-box; 
+}
+
+.fa-solid {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #666;
+}
+
+.cursor-pointer {
+  cursor: pointer;
+}
+
+.btn-submit {
+  width: 100%;
+  border-radius: 5px;
+  padding: 10px 0;
+  border: 0px solid;
+  background: linear-gradient(45deg, #FFD700, #FF8C00);
+  font-weight: bold;
+  font-size: 16px;
+  transition: 0.3s;
+  cursor: pointer;
+  margin-top: 10px;
+}
+
+.btn-submit:hover {
+  background: linear-gradient(45deg, #FF8C00, #FFD700);
+  transform: scale(1.02);
+  box-shadow: 0 0 15px rgba(255, 165, 0, 0.7);
+}
+
+.login-link {
+  display: block;
+  text-align: center;
+  margin-top: 15px;
+  text-decoration: none;
+  color: #FF1744;
+  font-weight: bold;
+}
+</style>
