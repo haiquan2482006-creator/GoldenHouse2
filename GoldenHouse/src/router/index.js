@@ -8,7 +8,7 @@ const routes = [
   { path: '/post-property', component: () => import('../pages/PostProperty.vue'), meta: { requiresAuth: true} },
   { path: '/UserDashboard', component: () => import('../pages/UserDashboard.vue'), meta: { requiresAuth: true} },
   { path: '/AdminDashboard', component: () => import('../pages/AdminDashboard.vue'), meta: { requiresAuth: true} },
-  { path: '/property/:id', component: () => import('../pages/PropertyDetail.vue'), meta: { requiresAuth: true} }
+  { path: '/property/:id', component: () => import('../pages/PropertyDetail.vue') }
 ];
 
 const router = createRouter({

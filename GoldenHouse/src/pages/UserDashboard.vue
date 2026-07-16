@@ -42,6 +42,14 @@
           <span v-if="!isSidebarCollapsed">Tin đang hiển thị ({{ approvedProperties.length }})</span>
         </button>
         <button 
+          :class="{ active: currentTab === 'history' }" 
+          @click="currentTab = 'history'"
+          :title="isSidebarCollapsed ? 'Lịch sử tin đăng' : ''"
+        >
+          <i class="fa-solid fa-clock-rotate-left nav-icon"></i>
+          <span v-if="!isSidebarCollapsed">Lịch sử tin đăng ({{ historyProperties.length }})</span>
+        </button>
+        <button 
           :class="{ active: currentTab === 'notifications' }" 
           @click="currentTab = 'notifications'"
           :title="isSidebarCollapsed ? 'Thông báo' : ''"
@@ -185,6 +193,7 @@
                 </td>
                 <td>{{ item.luotXem }} <i class="fa-solid fa-eye"></i></td>
                 <td>
+                  <button @click="markAsSold(item._id)" class="btn-action sold">Đã bán</button>
                   <button @click="deletePost(item._id)" class="btn-action delete">Gỡ tin</button>
                 </td>
               </tr>
@@ -192,6 +201,51 @@
               <tr v-if="approvedProperties.length === 0">
                 <td colspan="6" style="text-align: center; padding: 40px; color: #64748b;">
                   Bạn chưa có bài đăng nào đang hiển thị. Hãy tạo bài viết mới nhé!
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- [USER] HISTORY TAB -->
+      <section v-if="currentTab === 'history'" class="tab-content fade-in">
+        <h2 class="section-title">Lịch sử tin đăng (Đã bán / Đã xóa)</h2>
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Mã tin</th>
+                <th>Tiêu đề / Thông tin</th>
+                <th>Giá bán</th>
+                <th>Trạng thái</th>
+                <th>Ngày cập nhật</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in historyProperties" :key="item._id">
+                <td>{{ item.maTin }}</td>
+                <td>
+                  <router-link :to="'/property/' + item._id" class="property-link">
+                    <strong>{{ item.tieuDe }}</strong>
+                  </router-link>
+                </td>
+                <td>{{ item.giaBan }}</td>
+                <td>
+                  <span class="status-badge" :class="item.trangThai === 'Đã bán' ? 'success' : 'danger'">
+                    {{ item.trangThai }}
+                  </span>
+                </td>
+                <td>{{ item.ngayCapNhat }}</td>
+                <td>
+                  <button @click="restorePost(item._id)" class="btn-action restore">Khôi phục</button>
+                </td>
+              </tr>
+
+              <tr v-if="historyProperties.length === 0">
+                <td colspan="6" style="text-align: center; padding: 40px; color: #64748b;">
+                  Không có lịch sử tin đăng nào.
                 </td>
               </tr>
             </tbody>
@@ -312,6 +366,20 @@ const approvedProperties = computed(() => {
     }));
 });
 
+// Lọc các bài đăng trong lịch sử (Đã bán, Đã xóa)
+const historyProperties = computed(() => {
+  return myProperties.value
+    .filter(item => item.status === 'Đã bán' || item.status === 'Đã xóa')
+    .map(item => ({
+      _id: item._id,
+      maTin: item._id ? item._id.substring(item._id.length - 6).toUpperCase() : '',
+      tieuDe: item.title,
+      ngayCapNhat: item.createdAt ? new Date(item.createdAt).toLocaleDateString('vi-VN') : '',
+      giaBan: item.price ? item.price.toLocaleString('vi-VN') + ' VNĐ' : 'Liên hệ',
+      trangThai: item.status
+    }));
+});
+
 // Lấy danh sách bài đăng
 const fetchProperties = async () => {
   try {
@@ -386,6 +454,42 @@ const deletePost = async (id) => {
       }
     } catch (error) {
       alert("Lỗi xóa bài đăng");
+      console.error(error);
+    }
+  }
+};
+
+// Đánh dấu đã bán
+const markAsSold = async (id) => {
+  if (confirm("Bạn có chắc chắn muốn đánh dấu bài viết này là Đã bán?")) {
+    try {
+      const response = await axios.put(`http://localhost:5000/api/properties/${id}/status`, {
+        status: 'Đã bán'
+      });
+      if (response.data.success) {
+        alert("Đã đánh dấu đã bán thành công!");
+        fetchProperties();
+      }
+    } catch (error) {
+      alert("Lỗi cập nhật trạng thái");
+      console.error(error);
+    }
+  }
+};
+
+// Khôi phục bài đăng từ lịch sử
+const restorePost = async (id) => {
+  if (confirm("Bạn có chắc chắn muốn khôi phục bài viết này về trạng thái hiển thị?")) {
+    try {
+      const response = await axios.put(`http://localhost:5000/api/properties/${id}/status`, {
+        status: 'Đang Mở Bán'
+      });
+      if (response.data.success) {
+        alert("Khôi phục bài đăng thành công!");
+        fetchProperties();
+      }
+    } catch (error) {
+      alert("Lỗi khôi phục bài đăng");
       console.error(error);
     }
   }
@@ -798,6 +902,23 @@ onMounted(() => {
   border-color: #ef4444;
   color: #ef4444;
   background-color: #fef2f2;
+}
+
+.btn-action.sold:hover {
+  border-color: #10b981;
+  color: #10b981;
+  background-color: #ecfdf5;
+}
+
+.btn-action.restore:hover {
+  border-color: #3b82f6;
+  color: #3b82f6;
+  background-color: #eff6ff;
+}
+
+.status-badge.danger {
+  background-color: #fee2e2;
+  color: #ef4444;
 }
 
 /* --- THÔNG BÁO --- */

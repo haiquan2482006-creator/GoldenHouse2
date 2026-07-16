@@ -222,6 +222,11 @@ const formatDate = (dateStr) => {
 };
 
 const submitInterest = async () => {
+  if (!loggedInUser) {
+    alert("Bạn cần đăng nhập để gửi thông tin liên hệ!");
+    window.location.href = '/login';
+    return;
+  }
   try {
     const payload = {
       property_id: props.propertyId,

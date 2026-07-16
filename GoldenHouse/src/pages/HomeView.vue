@@ -38,7 +38,7 @@ onMounted(async () => {
   try {
     // Gọi API lấy danh sách nhà từ Backend cổng 5000
     const response = await axios.get('http://localhost:5000/api/properties');
-    properties.value = response.data;
+    properties.value = response.data.filter(item => item.status === 'Đang Mở Bán');
 
     await nextTick();
     AOS.refresh();
@@ -149,8 +149,9 @@ const handleSearch = () => {
 onMounted(async () => {
   try {
     const response = await axios.get('http://localhost:5000/api/properties');
-    properties.value = response.data;
-    filteredProperties.value = response.data; // Gán ban đầu
+    const activeProps = response.data.filter(item => item.status === 'Đang Mở Bán');
+    properties.value = activeProps;
+    filteredProperties.value = activeProps; // Gán ban đầu
   } catch (error) {
     console.error("Lỗi lấy dữ liệu:", error);
   } finally {

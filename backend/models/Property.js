@@ -23,8 +23,9 @@ const propertySchema = new mongoose.Schema({
     status: { 
         type: String, 
         default: 'Chờ phê duyệt',
-        enum: ['Chờ phê duyệt','Đang Mở Bán','Đã bán', 'Đã cho thuê', 'Tạm ngưng'] // Khóa chặt giá trị
+        enum: ['Chờ phê duyệt','Đang Mở Bán','Đã bán', 'Đã cho thuê', 'Tạm ngưng', 'Đã xóa'] // Khóa chặt giá trị
     },
+    views: { type: Number, default: 0 },
     created_at: { type: Date, default: Date.now }
 }, {
     toJSON: { virtuals: true },

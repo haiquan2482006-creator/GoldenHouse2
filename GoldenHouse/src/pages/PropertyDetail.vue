@@ -81,10 +81,21 @@ const fetchContacts = async () => {
   }
 };
 
+// Tăng lượt xem bài đăng
+const incrementViewCount = async () => {
+  try {
+    await axios.put(`http://localhost:5000/api/properties/${propertyId}/view`);
+  } catch (error) {
+    console.error("Lỗi tăng lượt xem bài đăng:", error);
+  }
+};
+
 onMounted(async () => {
   await fetchPropertyDetails();
   if (isOwner.value) {
     fetchContacts();
+  } else {
+    incrementViewCount();
   }
 });
 </script>

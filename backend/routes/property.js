@@ -98,7 +98,7 @@ router.put('/:id/approve', async (req, res) => {
     }
 });
 
-// 6. API xóa bài đăng
+// 6. API xóa bài đăng (Soft delete - update status sang 'Đã xóa')
 router.delete('/:id', async (req, res) => {
     const { reason } = req.body;
     try {
@@ -118,13 +118,51 @@ router.delete('/:id', async (req, res) => {
             await newNotif.save();
         }
 
-        await Property.findByIdAndDelete(req.params.id);
-        // Xóa cả ảnh liên quan
-        await PropertyImage.deleteMany({ property_id: req.params.id });
+        // Cập nhật trạng thái thành 'Đã xóa' thay vì dùng findByIdAndDelete
+        property.status = 'Đã xóa';
+        await property.save();
+
         res.json({ success: true, message: 'Xóa bài đăng thành công' });
     } catch (error) {
         console.error("Lỗi xóa bài:", error);
         res.status(500).json({ success: false, message: 'Lỗi hệ thống khi xóa bài' });
+    }
+});
+
+// 7. API cập nhật trạng thái bài đăng (Ví dụ: 'Đã bán')
+router.put('/:id/status', async (req, res) => {
+    const { status } = req.body;
+    try {
+        const property = await Property.findById(req.params.id);
+        if (!property) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy bài đăng' });
+        }
+
+        property.status = status;
+        await property.save();
+
+        res.json({ success: true, message: 'Cập nhật trạng thái thành công', data: property });
+    } catch (error) {
+        console.error("Lỗi cập nhật trạng thái:", error);
+        res.status(500).json({ success: false, message: 'Lỗi hệ thống khi cập nhật trạng thái' });
+    }
+});
+
+// 8. API tăng lượt xem bài đăng
+router.put('/:id/view', async (req, res) => {
+    try {
+        const property = await Property.findByIdAndUpdate(
+            req.params.id,
+            { $inc: { views: 1 } },
+            { new: true }
+        );
+        if (!property) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy bài đăng' });
+        }
+        res.json({ success: true, message: 'Tăng lượt xem thành công', views: property.views });
+    } catch (error) {
+        console.error("Lỗi tăng lượt xem:", error);
+        res.status(500).json({ success: false, message: 'Lỗi hệ thống khi tăng lượt xem' });
     }
 });
 
