@@ -1,9 +1,16 @@
 <script setup>
 import { ref, onMounted , onUnmounted , computed , nextTick } from 'vue';
 import axios from 'axios';
+import { useRouter } from 'vue-router';
 import AOS from 'aos';
 import 'aos/dist/aos.css' //animation
 import Navbar from '../components/Navbar.vue';
+
+const router = useRouter();
+
+const goToDetail = (id) => {
+  router.push(`/property/${id}`);
+};
 
 onMounted(() => {
   AOS.init({
@@ -285,7 +292,7 @@ onMounted(() => {
                         </div>
                         <div class="card-footer">
                             <span class="price">{{ formatPrice(item.price) }}</span>
-                            <button class="btn-detail">Chi tiết</button>
+                            <button class="btn-detail" @click="goToDetail(item._id)">Chi tiết</button>
                         </div>
                     </div>
                 </div>

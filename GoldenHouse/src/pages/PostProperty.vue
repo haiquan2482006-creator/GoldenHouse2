@@ -7,7 +7,6 @@ const transactionType = ref('bán'); // Giá trị mặc định là "bán"
 // ==========================================
 // 0. BIẾN TRẠNG THÁI (STATUS) MỚI THÊM VÀO
 // ==========================================
-// Bạn có thể đổi thành 'active' nếu muốn bài hiện lên luôn không cần Admin duyệt
 const status = ref('Chờ phê duyệt'); 
 
 // ==========================================
@@ -27,7 +26,7 @@ const wards = ref([]);
 const selectedProvince = ref('');
 const selectedDistrict = ref('');
 const selectedWard = ref('');
-const detailedAddress = ref(''); // Biến lưu địa chỉ chi tiết (bạn có thẻ input nhưng quên khai báo biến)
+const detailedAddress = ref(''); 
 
 // Hàm chặn gõ dấu âm, dấu cộng và chữ 'e'
 const preventNegative = (e) => {
@@ -145,33 +144,36 @@ const onDistrictChange = async () => {
 };
 
 const selectedImages = ref([]);
+const imagePreviews = ref([]);
 
-// Lưu ý: Đổi tên hàm từ handleImageUpload thành handleFileChange để khớp với template của bạn
 const handleFileChange = (event) => {
   const files = event.target.files;
   if (files && files.length > 0) {
     selectedImages.value = Array.from(files);
-    console.log("Đã bắt được các ảnh:", selectedImages.value);
+    imagePreviews.value = selectedImages.value.map(file => URL.createObjectURL(file));
   } else {
     selectedImages.value = [];
+    imagePreviews.value = [];
   }
 };
 
-// ==========================================
-// 5. HÀM SUBMIT (GỬI DỮ LIỆU LÊN SERVER)
-// ==========================================
 const submitProperty = async () => {
-  // 1. Kiểm tra sơ bộ xem người dùng đã nhập đủ các trường Bắt buộc chưa
   if (!title.value || !propertyType.value || !price.value || !area.value || selectedImages.value.length === 0) {
     alert("Vui lòng nhập đầy đủ Tiêu đề, Loại bất động sản, Giá, Diện tích và chọn ít nhất 1 hình ảnh!");
     return;
   }
 
-  // 2. Vì có đính kèm file ảnh, ta PHẢI dùng FormData thay vì JSON bình thường
+  const storedUser = localStorage.getItem('user');
+  let currentUserId = '507f1f77bcf86cd799439011'; // giá trị dự phòng
+  if (storedUser) {
+    const userObj = JSON.parse(storedUser);
+    if (userObj && userObj._id) {
+      currentUserId = userObj._id;
+    }
+  }
+
   const formData = new FormData();
-  
-  // Gắn các thông tin chữ số vào
-  formData.append('user_id', '507f1f77bcf86cd799439011');
+  formData.append('user_id', currentUserId);
   formData.append('title', title.value);
   formData.append('description', description.value);
   formData.append('transaction_type', transactionType.value === 'bán' ? 'sale' : 'rent');
@@ -180,11 +182,8 @@ const submitProperty = async () => {
   formData.append('area', area.value);
   formData.append('bedrooms', bedrooms.value);
   formData.append('bathrooms', bathrooms.value);
-  
-  // Gắn trạng thái (status) vào - Đây là cái công tắc bạn hỏi
   formData.append('status', status.value); 
   
-  // --- TÌM TÊN TỈNH/HUYỆN/XÃ TỪ MÃ CODE ---
   const provinceObj = provinces.value.find(p => p.code === selectedProvince.value);
   const districtObj = districts.value.find(d => d.code === selectedDistrict.value);
   const wardObj = wards.value.find(w => w.code === selectedWard.value);
@@ -193,30 +192,21 @@ const submitProperty = async () => {
   const districtName = districtObj ? districtObj.name : '';
   const wardName = wardObj ? wardObj.name : '';
 
-  // Nối Xã, Huyện, Tỉnh vào một chuỗi địa chỉ chi tiết
   const fullAddress = `${detailedAddress.value ? detailedAddress.value + ', ' : ''}${wardName}, ${districtName}, ${cityName}`;
 
-  // Xử lý Location (Chuyển thành chuỗi JSON để gửi)
   const locationData = {
-    address: fullAddress, // Gửi địa chỉ đầy đủ có tên xã
-    district: districtName, // Gửi TÊN huyện (VD: Quận Ba Đình)
-    city: cityName          // Gửi TÊN tỉnh (VD: Thành phố Hà Nội)
+    address: fullAddress, 
+    district: districtName, 
+    city: cityName          
   };
   formData.append('location', JSON.stringify(locationData));
-  
-  // Xử lý mảng features
   formData.append('features', JSON.stringify(features.value));
 
-  // Gắn từng file ảnh vào formData
   selectedImages.value?.forEach((file) => {
-    formData.append('images', file); // 'images' là key backend sẽ hứng
+    formData.append('images', file); 
   });
 
-  // 3. Gửi API (Ví dụ mẫu, bạn cần thay bằng API thật của backend)
   try {
-    console.log("Đang gửi dữ liệu lên server...");
-    
-    // Đã MỞ KHÓA đoạn này và trỏ đúng cổng 5000
     const response = await axios.post('http://localhost:5000/api/properties', formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     });
@@ -224,342 +214,988 @@ const submitProperty = async () => {
     if(response.data.success) {
         alert(`Đăng bài thành công! Trạng thái hiện tại: ${status.value}`);
         isDetailModalOpen.value = false;
-        // Bỏ trống các ô sau khi đăng thành công (tùy chọn)
+        // Reset form
+        title.value = '';
+        price.value = '';
+        area.value = '';
+        description.value = '';
+        features.value = [];
+        selectedImages.value = [];
+        imagePreviews.value = [];
+        addressInput.value = '';
     }
   } catch (error) {
     console.error("Lỗi khi đăng bài:", error);
     alert("Có lỗi xảy ra khi đăng bài.");
   }
 };
-
 </script>
 
-
 <template>
-  <header>
-    <h3><i class="fa-solid fa-house"></i> Tạo Bài Đăng</h3>
-    <div class="exit-button">
-      <button><b>Thoát</b></button>
-    </div>
-  </header>
-
-  <section>
-    <div class="main">
-      <div class="demand">
-        <h5> Nhu Cầu </h5>
-        <div class="sell" :class="{ 'active-demand': transactionType === 'bán' }" @click="transactionType = 'bán'"> <i class="fa-solid fa-tag"> </i><p>Bán</p></div>
-        <div class="for-rent" :class="{ 'active-demand' : transactionType === 'Cho Thuê'}" @click="transactionType = 'Cho Thuê'"> <i class="fa-solid fa-key"> </i><p>Cho Thuê</p></div>
+  <div class="page-container">
+    <header class="app-header">
+      <div class="header-content">
+        <h3 class="header-title">
+          <i class="fa-solid fa-house-chimney"></i> Tạo Bài Đăng Mới
+        </h3>
+        <button class="exit-btn">
+          <span>Thoát</span> <i class="fa-solid fa-arrow-right-from-bracket"></i>
+        </button>
       </div>
-    </div>
-  </section>
+    </header>
 
-  <div class="Address">
-    <div class="sup_Address">
-      <h5> Địa Chỉ </h5>
-      <div class="icons">
-        <i class="fa-solid fa-magnifying-glass"></i>
-        <input 
-          class="sup_input" 
-          :class="{ 'input-error': addressError }"
-          type="text" 
-          placeholder="Nhập địa chỉ (Nhấn Enter để kiểm tra)"
-          v-model="addressInput"
-          @keyup.enter="checkAddress" 
-          @input="addressError = false"
-        >
-      </div>
-      <small v-if="addressError" class="error-text">
-        Địa chỉ không đúng. Vui lòng nhập đúng Tỉnh/Thành!
-      </small>
-    </div>
-  </div>
-
-<transition name="modal-fade" >
-  <div class="modal-overlay" v-if="isModalOpen" >
-    <div class="modal-box">
-      <div class="modal-header">
-        <h4>Xác nhận địa chỉ</h4>
-        <i class="fa-solid fa-xmark close-icon" @click="isModalOpen = false"></i>
-      </div>
-
-      <div class="modal-body">
-        
-        <div class="form-group">
-          <label>Tỉnh/Thành <span class="text-danger">*</span></label>
-          <select v-model="selectedProvince" @change="onProvinceChange" class="form-control">
-            <option value="" disabled>Chọn Tỉnh/Thành</option>
-            <option  v-for="prov in provinces" :key="prov.code" :value="prov.code">
-              {{ prov.name }}
-            </option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label>Quận/Huyện <span class="text-danger">*</span></label>
-          <select v-model="selectedDistrict" @change="onDistrictChange" class="form-control" :disabled="!selectedProvince">
-            <option value="" disabled>Chọn Quận/Huyện</option>
-            <option  v-for="dist in districts" :key="dist.code" :value="dist.code">
-              {{ dist.name }}
-            </option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label>Phường/Xã <span class="text-danger">*</span></label>
-          <select v-model="selectedWard" class="form-control" :disabled="!selectedDistrict" :class="{ 'input-error': selectedDistrict && !selectedWard }">
-            <option value="" disabled>Chọn phường/xã</option>
-            <option  v-for="ward in wards" :key="ward.code" :value="ward.code">
-              {{ ward.name }}
-            </option>
-          </select>
-          <small v-if="selectedDistrict && !selectedWard" class="text-danger mt-1">Thông tin này bắt buộc phải điền</small>
-        </div>
-
-        <div class="form-group">
-          <label> Địa chỉ chi tiết</label>
-          <input type="text" v-model="detailedAddress" class="form-control" :disabled="!selectedWard">
-        </div>
-
-      </div>
-
-      <div class="modal-footer">
-        <span class="back-link" @click="isModalOpen = false"><p>Quay lại</p></span>
-        <button class="btn-confirm" @click="goToDetails">Xác nhận</button>
-      </div>
-
-    </div>
-  </div>
-</transition>
-
-<transition name="modal-fade">
-  <div class="modal-overlay" v-if="isDetailModalOpen">
-    <div class="modal-box detail-box">
-      <div class="modal-header">
-        <h4>Chi tiết bất động sản</h4>
-        <i class="fa-solid fa-xmark close-icon" @click="isDetailModalOpen = false"></i>
-      </div>
-
-      <div class="modal-body scrollable-body">
-        
-        <div class="form-group">
-          <label>Tiêu đề bài đăng <span class="text-danger">*</span></label>
-          <input type="text" class="form-control" v-model="title" placeholder="VD: Bán nhà mặt tiền đường quận 1, nội thất cao cấp">
-        </div>
-
-        <div class="form-group">
-          <label>Loại Bất Động Sản <span class="text-danger">*</span></label>
-          <select class="form-control" v-model="propertyType">
-            <option value="" disabled selected>Chọn loại bất động sản</option>
-            <option value="Nhà bán">Nhà bán</option>
-            <option value="Đất nền">Đất nền</option>
-            <option value="Căn hộ chung cư">Căn hộ chung cư</option>
-            <option value="Mặt bằng kinh doanh">Mặt bằng kinh doanh</option>
-          </select>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group half-width">
-            <label>Giá (VNĐ) <span class="text-danger">*</span></label>
-            <input type="number" class="form-control" v-model="price" placeholder="VD: 3500000000" min="0" @keydown="preventNegative">
-            <small class="price-hint" v-if="priceToText">{{ priceToText }}</small>
-          </div>
+    <main class="form-wrapper">
+      <!-- Section: Nhu Cầu -->
+      <section class="form-card">
+        <h4 class="card-heading">1. Nhu Cầu Giao Dịch</h4>
+        <div class="demand-selector">
+          <button 
+            type="button"
+            class="demand-option" 
+            :class="{ active: transactionType === 'bán' }" 
+            @click="transactionType = 'bán'"
+          >
+            <div class="icon-circle"><i class="fa-solid fa-tag"></i></div>
+            <div class="text-content">
+              <h5>Bán Bất Động Sản</h5>
+              <p>Đăng tin bán nhà đất, căn hộ</p>
+            </div>
+          </button>
           
-          <div class="form-group half-width">
-            <label>Diện tích (m²) <span class="text-danger">*</span></label>
-            <input type="number" class="form-control" v-model="area" placeholder="VD: 85" min="0" @keydown="preventNegative">
+          <button 
+            type="button"
+            class="demand-option" 
+            :class="{ active: transactionType === 'Cho Thuê' }" 
+            @click="transactionType = 'Cho Thuê'"
+          >
+            <div class="icon-circle"><i class="fa-solid fa-key"></i></div>
+            <div class="text-content">
+              <h5>Cho Thuê</h5>
+              <p>Cho thuê căn hộ, mặt bằng, nhà ở</p>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- Section: Địa Chỉ -->
+      <section class="form-card mt-4">
+        <h4 class="card-heading">2. Địa Chỉ & Vị Trí</h4>
+        <p class="section-desc">Nhập tỉnh thành hoặc địa chỉ của bất động sản để tiến hành xác nhận chính xác vị trí.</p>
+        <div class="search-input-wrapper">
+          <i class="fa-solid fa-location-dot input-icon"></i>
+          <input 
+            class="custom-input search-input" 
+            :class="{ error: addressError }"
+            type="text" 
+            placeholder="Nhập tỉnh thành (Ví dụ: Hà Nội, Hồ Chí Minh) và nhấn Enter"
+            v-model="addressInput"
+            @keyup.enter="checkAddress" 
+            @input="addressError = false"
+          >
+          <button class="btn-check" @click="checkAddress">Kiểm tra</button>
+        </div>
+        <transition name="fade">
+          <span v-if="addressError" class="validation-message text-danger">
+            <i class="fa-solid fa-circle-exclamation"></i> Không tìm thấy Tỉnh/Thành khớp. Vui lòng kiểm tra lại.
+          </span>
+        </transition>
+      </section>
+    </main>
+
+    <!-- Modal 1: Xác nhận địa chỉ chi tiết -->
+    <transition name="modal-fade">
+      <div class="modal-overlay" v-if="isModalOpen">
+        <div class="modal-box glass-modal">
+          <div class="modal-header">
+            <h4><i class="fa-solid fa-map-location-dot"></i> Xác nhận vị trí chi tiết</h4>
+            <button class="close-btn" @click="isModalOpen = false"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+
+          <div class="modal-body">
+            <div class="grid-form">
+              <div class="form-group">
+                <label>Tỉnh / Thành Phố <span class="required">*</span></label>
+                <div class="select-wrapper">
+                  <select v-model="selectedProvince" @change="onProvinceChange" class="custom-select">
+                    <option value="" disabled>Chọn Tỉnh/Thành</option>
+                    <option v-for="prov in provinces" :key="prov.code" :value="prov.code">
+                      {{ prov.name }}
+                    </option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Quận / Huyện <span class="required">*</span></label>
+                <div class="select-wrapper">
+                  <select v-model="selectedDistrict" @change="onDistrictChange" class="custom-select" :disabled="!selectedProvince">
+                    <option value="" disabled>Chọn Quận/Huyện</option>
+                    <option v-for="dist in districts" :key="dist.code" :value="dist.code">
+                      {{ dist.name }}
+                    </option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Phường / Xã <span class="required">*</span></label>
+                <div class="select-wrapper">
+                  <select v-model="selectedWard" class="custom-select" :disabled="!selectedDistrict" :class="{ error: selectedDistrict && !selectedWard }">
+                    <option value="" disabled>Chọn phường/xã</option>
+                    <option v-for="ward in wards" :key="ward.code" :value="ward.code">
+                      {{ ward.name }}
+                    </option>
+                  </select>
+                </div>
+                <span v-if="selectedDistrict && !selectedWard" class="field-error">Trường này là bắt buộc</span>
+              </div>
+
+              <div class="form-group full-width">
+                <label>Địa chỉ chi tiết (Tên đường, số nhà)</label>
+                <input type="text" v-model="detailedAddress" class="custom-input" placeholder="Ví dụ: Số 12, Ngõ 45" :disabled="!selectedWard">
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button class="btn-cancel" @click="isModalOpen = false">Quay lại</button>
+            <button class="btn-primary" @click="goToDetails">Xác nhận & Tiếp tục</button>
           </div>
         </div>
-
-        <div class="form-row">
-          <div class="form-group half-width">
-            <label>Số phòng ngủ</label>
-            <input type="number" class="form-control" v-model="bedrooms" min="0" @keydown="preventNegative">
-          </div>
-          <div class="form-group half-width">
-            <label>Số phòng tắm</label>
-            <input type="number" class="form-control" v-model="bathrooms" min="0" @keydown="preventNegative">
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label>Tiện ích nổi bật</label>
-          <div class="checkbox-group">
-            <label class="checkbox-item"><input type="checkbox" value="Bãi đỗ xe" v-model="features"> Bãi đỗ xe</label>
-            <label class="checkbox-item"><input type="checkbox" value="Hồ bơi" v-model="features"> Hồ bơi</label>
-            <label class="checkbox-item"><input type="checkbox" value="Sân vườn" v-model="features"> Sân vườn</label>
-            <label class="checkbox-item"><input type="checkbox" value="Bảo vệ 24/7" v-model="features"> Bảo vệ 24/7</label>
-            <label class="checkbox-item"><input type="checkbox" value="Gần trường học" v-model="features"> Gần trường học</label>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label>Mô tả chi tiết</label>
-          <textarea class="form-control textarea-box" v-model="description" rows="5" placeholder="Mô tả các điểm nổi bật của bất động sản, pháp lý, tiện ích xung quanh..."></textarea>
-        </div>
-
-        <div class="form-group">
-          <label>Hình ảnh dự án <span class="text-danger">*</span></label>
-          <input type="file" multiple accept="image/*" class="file-input" @change="handleFileChange">
-          <small>Có thể chọn nhiều ảnh cùng lúc</small>
-        </div>
-
       </div>
+    </transition>
 
-      <div class="modal-footer">
-        <span class="back-link" @click="isDetailModalOpen = false; isModalOpen = true"><u>Quay lại</u></span>
-        <button class="btn-confirm" @click="submitProperty">Đăng Bài</button>
+    <!-- Modal 2: Thông tin chi tiết bài viết -->
+    <transition name="modal-fade">
+      <div class="modal-overlay" v-if="isDetailModalOpen">
+        <div class="modal-box detail-box glass-modal">
+          <div class="modal-header">
+            <h4><i class="fa-solid fa-edit"></i> Thông tin chi tiết bất động sản</h4>
+            <button class="close-btn" @click="isDetailModalOpen = false"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+
+          <div class="modal-body scrollable-body">
+            <div class="vertical-form">
+              
+              <div class="form-group">
+                <label>Tiêu đề bài đăng <span class="required">*</span></label>
+                <input type="text" class="custom-input" v-model="title" placeholder="VD: Bán căn hộ cao cấp 2 phòng ngủ Quận 1">
+              </div>
+
+              <div class="form-group">
+                <label>Loại Bất Động Sản <span class="required">*</span></label>
+                <div class="property-type-pills">
+                  <button 
+                    v-for="type in ['Nhà bán', 'Đất nền', 'Căn hộ chung cư', 'Mặt bằng kinh doanh']" 
+                    :key="type"
+                    type="button"
+                    class="pill-btn"
+                    :class="{ active: propertyType === type }"
+                    @click="propertyType = type"
+                  >
+                    {{ type }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Giá mong muốn (VNĐ) <span class="required">*</span></label>
+                  <div class="input-unit-wrapper">
+                    <input type="number" class="custom-input" v-model="price" placeholder="VD: 3500000000" min="0" @keydown="preventNegative">
+                    <span class="input-unit">đ</span>
+                  </div>
+                  <transition name="fade">
+                    <small class="price-convert-hint" v-if="priceToText">
+                      <i class="fa-solid fa-coins"></i> Quy đổi: {{ priceToText }}
+                    </small>
+                  </transition>
+                </div>
+                
+                <div class="form-group">
+                  <label>Diện tích (m²) <span class="required">*</span></label>
+                  <div class="input-unit-wrapper">
+                    <input type="number" class="custom-input" v-model="area" placeholder="VD: 85" min="0" @keydown="preventNegative">
+                    <span class="input-unit">m²</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Số phòng ngủ</label>
+                  <div class="counter-input">
+                    <button type="button" @click="bedrooms > 0 && bedrooms--" class="counter-btn">-</button>
+                    <input type="number" v-model="bedrooms" min="0" readonly class="counter-val">
+                    <button type="button" @click="bedrooms++" class="counter-btn">+</button>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Số phòng tắm</label>
+                  <div class="counter-input">
+                    <button type="button" @click="bathrooms > 0 && bathrooms--" class="counter-btn">-</button>
+                    <input type="number" v-model="bathrooms" min="0" readonly class="counter-val">
+                    <button type="button" @click="bathrooms++" class="counter-btn">+</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Tiện ích nổi bật</label>
+                <div class="features-toggles">
+                  <label 
+                    v-for="feat in ['Bãi đỗ xe', 'Hồ bơi', 'Sân vườn', 'Bảo vệ 24/7', 'Gần trường học']" 
+                    :key="feat"
+                    class="feature-toggle-pill"
+                    :class="{ checked: features.includes(feat) }"
+                  >
+                    <input type="checkbox" :value="feat" v-model="features">
+                    <span class="pill-text">{{ feat }}</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Mô tả chi tiết</label>
+                <textarea class="custom-textarea" v-model="description" rows="4" placeholder="Mô tả thông tin chi tiết về căn nhà (vị trí địa lý, tiện ích xung quanh, phong thủy, pháp lý...)"></textarea>
+              </div>
+
+              <div class="form-group">
+                <label>Hình ảnh dự án <span class="required">*</span></label>
+                <div class="upload-dropzone">
+                  <i class="fa-solid fa-cloud-arrow-up cloud-icon"></i>
+                  <span class="upload-title">Kéo thả hoặc Click để chọn ảnh</span>
+                  <span class="upload-subtitle">Định dạng hỗ trợ: JPEG, PNG, WebP (Tối thiểu 1 ảnh)</span>
+                  <input type="file" multiple accept="image/*" class="hidden-file-input" @change="handleFileChange">
+                </div>
+
+                <!-- Preview Area -->
+                <transition-group name="fade" tag="div" class="preview-gallery" v-if="imagePreviews.length > 0">
+                  <div v-for="(src, index) in imagePreviews" :key="src" class="preview-card">
+                    <img :src="src" alt="Preview Image">
+                    <span class="preview-badge" v-if="index === 0">Ảnh bìa</span>
+                  </div>
+                </transition-group>
+              </div>
+
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button class="btn-cancel" @click="isDetailModalOpen = false; isModalOpen = true">Quay lại</button>
+            <button class="btn-primary btn-submit" @click="submitProperty">
+              <i class="fa-solid fa-paper-plane"></i> Đăng Bài Viết
+            </button>
+          </div>
+        </div>
       </div>
-    </div>
+    </transition>
   </div>
-</transition>
-
 </template>
 
 <style scoped>
-/* Toàn bộ style của bạn giữ nguyên, không thay đổi gì */
-header {
+/* GENERAL STYLINGS */
+.page-container {
+  min-height: 100vh;
+  background: radial-gradient(circle at 10% 20%, rgba(243, 246, 249, 1) 0%, rgba(230, 237, 244, 1) 90%);
+  font-family: 'Outfit', 'Inter', system-ui, -apple-system, sans-serif;
+  color: #2c3e50;
+  padding-bottom: 60px;
+}
+
+/* APP HEADER */
+.app-header {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.03);
+}
+
+.header-content {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 0 20px;
+  height: 80px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  height: 80px;
-  background-color: #bdbdbd
 }
 
-header h3 {
-  margin-left: 20px;
-}
-
-header .exit-button {
-  margin-right: 20px;
-}
-
-.exit-button button {
-  padding: 5px 20px;
-  border-radius: 20px;
-}
-
-.exit-button button:hover {
-  background-color: #72fd0f;
-  transition: 0.5s;
-  transform: scale(1.1);
-}
-
-.active-demand {
-  background-color: #686868 !important; 
-  color: #fff; 
-  border: 1px solid #333333 !important;
-  transform: scale(1.03); 
-  transition: 0.3s;
-}
-
-.active-demand .fa-solid,
-.active-demand p {
-  color: #fff !important; 
-  margin: 0; 
-}
-
-.demand .sell p, .demand .for-rent p {
-  display: inline-block;
-  margin: 0 0 0 10px;
-}
-
-section {
-  max-width: 800px;
-  width: 100%;
-  margin: 0 auto;
-  margin-top: 40px;
-}
-
-.demand {
-  position: relative;
-  border: 1px solid #e0e0e0;
-  border-radius: 10px;
-  padding: 15px;
-  max-width: 600px;
-  margin-top: 20px;
-  font-family: sans-serif;
+.header-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #0f172a;
   display: flex;
-  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.header-title i {
+  color: #3b82f6;
+}
+
+.exit-btn {
+  background: transparent;
+  border: 1px solid #cbd5e1;
+  color: #64748b;
+  padding: 8px 18px;
+  border-radius: 30px;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.exit-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+  transform: translateY(-1px);
+}
+
+/* FORM LAYOUT */
+.form-wrapper {
+  max-width: 1000px;
+  margin: 40px auto 0;
+  padding: 0 20px;
+}
+
+.form-card {
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 30px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(241, 245, 249, 1);
+}
+
+.card-heading {
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 20px;
+  border-left: 4px solid #3b82f6;
+  padding-left: 12px;
+}
+
+.section-desc {
+  font-size: 14px;
+  color: #64748b;
+  margin-bottom: 20px;
+}
+
+.mt-4 {
+  margin-top: 24px;
+}
+
+/* DEMAND SELECTOR */
+.demand-selector {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 20px;
 }
 
-.demand h5 {
+.demand-option {
+  background: #f8fafc;
+  border: 2px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 20px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.demand-option .icon-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+  font-size: 18px;
+  transition: all 0.3s;
+}
+
+.demand-option .text-content h5 {
+  font-size: 16px;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 0 0 4px 0;
+}
+
+.demand-option .text-content p {
+  font-size: 13px;
+  color: #64748b;
+  margin: 0;
+}
+
+.demand-option:hover {
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+  transform: translateY(-2px);
+}
+
+.demand-option.active {
+  border-color: #3b82f6;
+  background: rgba(59, 130, 246, 0.05);
+}
+
+.demand-option.active .icon-circle {
+  background: #3b82f6;
+  color: #ffffff;
+}
+
+/* SEARCH INPUT WRAPPER */
+.search-input-wrapper {
+  position: relative;
+  display: flex;
+  gap: 12px;
+}
+
+.search-input-wrapper .input-icon {
   position: absolute;
-  margin-top: -25px;       
-  background-color: #fff;   
-  padding: 0 10px;
-}
-
-.demand .sell {
-  border: 1px solid #e0e0e0;
-  border-radius:5px;
-  margin-top: 20px;
-  padding: 10px;
-  flex: 1;
-}
-
-.demand .sell:hover {
-  background-color:#bdbdbd;
-  border:1px solid #333333;
-  transition: 0.3s;
-  transform: scale(1.03);
-}
-
-.demand .for-rent {
-  border:1px solid #e0e0e0;
-  border-radius:5px;
-  margin-top: 20px;
-  padding: 10px;
-  flex: 1;
-}
-
-.demand .for-rent:hover {
-  background-color:#bdbdbd;
-  border:1px solid #333333;
-  transition: 0.3s;
-  transform: scale(1.03);
-}
-
-.Address {
-  max-width: 800px;
-  width: 100%;
-  margin: 0 auto;
-  margin-top: 40px;
-}
-
-.sup_Address {
-  max-width: 600px;
-  padding: 15px;
-  border: 1px solid #e0e0e0;
-  border-radius: 10px;
-}
-
-.icons {
-  position:relative;
-}
-
-.icons .fa-solid {
-  position:absolute;
+  left: 18px;
   top: 50%;
-  left: 10px;
   transform: translateY(-50%);
-  color: #333333;
+  color: #94a3b8;
+  font-size: 18px;
 }
 
-.sup_input {
+.custom-input {
   width: 100%;
-  padding: 10px;
-  padding-left: 30px;
-  border: 1px solid #e0e0e0;
-  border-radius: 20px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px 20px;
+  font-size: 15px;
+  color: #0f172a;
+  outline: none;
+  transition: all 0.3s;
 }
 
-.sup_input::placeholder {
-  padding-left: 10px;
+.search-input {
+  padding-left: 48px;
 }
 
-.error-text {
-  color: red;
+.custom-input:focus {
+  border-color: #3b82f6;
+  background: #ffffff;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+}
+
+.custom-input.error {
+  border-color: #ef4444;
+  background: #fef2f2;
+}
+
+.btn-check {
+  background: #3b82f6;
+  color: #ffffff;
+  border: none;
+  padding: 0 24px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.3s;
+}
+
+.btn-check:hover {
+  background: #2563eb;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+}
+
+.validation-message {
+  display: block;
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.text-danger {
+  color: #ef4444;
+}
+
+/* GLASS MODAL */
+.modal-overlay {
+  position: fixed;
+  top: 0; 
+  left: 0; 
+  width: 100%; 
+  height: 100%;
+  background-color: rgba(15, 23, 42, 0.4); 
+  backdrop-filter: blur(8px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000; 
+}
+
+.modal-box {
+  background: #ffffff;
+  max-width: 90%;
+  width: 650px;
+  border-radius: 24px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 24px 30px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.modal-header h4 {
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.modal-header h4 i {
+  color: #3b82f6;
+}
+
+.close-btn {
+  background: #f1f5f9;
+  border: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #64748b;
+  transition: all 0.3s;
+}
+
+.close-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.modal-body {
+  padding: 30px;
+  max-height: 70vh;
+}
+
+.scrollable-body {
+  overflow-y: auto;
+}
+
+/* FORM CONTROLS IN MODALS */
+.grid-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.grid-form .full-width {
+  grid-column: span 2;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-group label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.required {
+  color: #ef4444;
+}
+
+.select-wrapper {
+  position: relative;
+}
+
+.select-wrapper::after {
+  content: '\f107';
+  font-family: 'Font Awesome 6 Free';
+  font-weight: 900;
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #64748b;
+  pointer-events: none;
+}
+
+.custom-select {
+  width: 100%;
+  appearance: none;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px 20px;
+  font-size: 15px;
+  color: #0f172a;
+  outline: none;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.custom-select:focus {
+  border-color: #3b82f6;
+  background: #ffffff;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+}
+
+.custom-select:disabled {
+  background: #f1f5f9;
+  cursor: not-allowed;
+  color: #94a3b8;
+}
+
+.field-error {
+  font-size: 12px;
+  color: #ef4444;
+}
+
+/* DETAIL MODAL CUSTOMS */
+.detail-box {
+  width: 750px;
+}
+
+.vertical-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+/* PROPERTY TYPE PILLS */
+.property-type-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pill-btn {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  padding: 10px 20px;
+  border-radius: 30px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.pill-btn:hover {
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+}
+
+.pill-btn.active {
+  background: #3b82f6;
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+
+/* COUNTER INPUT */
+.counter-input {
+  display: flex;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+  overflow: hidden;
+  width: 140px;
+}
+
+.counter-btn {
+  background: transparent;
+  border: none;
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+  color: #64748b;
+  transition: background 0.2s;
+}
+
+.counter-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.counter-val {
+  width: 52px;
+  border: none;
+  background: transparent;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  outline: none;
+}
+
+/* PRICE CONVERT HINT */
+.input-unit-wrapper {
+  position: relative;
+}
+
+.input-unit {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-weight: 700;
+  color: #94a3b8;
+  font-size: 15px;
+}
+
+.price-convert-hint {
+  font-size: 13px;
+  color: #10b981;
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+/* FEATURES CHECKBOX TOGGLES */
+.features-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.feature-toggle-pill {
+  position: relative;
+  cursor: pointer;
+}
+
+.feature-toggle-pill input {
+  position: absolute;
+  opacity: 0;
+  cursor: pointer;
+  height: 0;
+  width: 0;
+}
+
+.feature-toggle-pill .pill-text {
+  display: inline-block;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  padding: 10px 20px;
+  border-radius: 30px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #64748b;
+  transition: all 0.3s;
+}
+
+.feature-toggle-pill:hover .pill-text {
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+}
+
+.feature-toggle-pill.checked .pill-text {
+  background: rgba(16, 185, 129, 0.08);
+  border-color: #10b981;
+  color: #10b981;
+}
+
+/* CUSTOM TEXTAREA */
+.custom-textarea {
+  width: 100%;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px 20px;
+  font-size: 15px;
+  color: #0f172a;
+  outline: none;
+  resize: vertical;
+  transition: all 0.3s;
+}
+
+.custom-textarea:focus {
+  border-color: #3b82f6;
+  background: #ffffff;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+}
+
+/* DRAG & DROP UPLOAD ZONE */
+.upload-dropzone {
+  border: 2px dashed #cbd5e1;
+  background: #f8fafc;
+  border-radius: 16px;
+  padding: 30px;
+  text-align: center;
+  position: relative;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.3s;
+}
+
+.upload-dropzone:hover {
+  border-color: #3b82f6;
+  background: rgba(59, 130, 246, 0.02);
+}
+
+.upload-dropzone .cloud-icon {
+  font-size: 36px;
+  color: #3b82f6;
+  margin-bottom: 8px;
+}
+
+.upload-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.upload-subtitle {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.hidden-file-input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* IMAGE PREVIEW GALLERY */
+.preview-gallery {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.preview-card {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+}
+
+.preview-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.preview-badge {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  right: 4px;
+  background: rgba(15, 23, 42, 0.75);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+  padding: 2px 0;
+  border-radius: 6px;
+}
+
+/* MODAL FOOTER */
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 20px 30px;
+  border-top: 1px solid #f1f5f9;
+  background: #f8fafc;
+}
+
+.btn-cancel {
+  background: transparent;
+  border: 1px solid #cbd5e1;
+  color: #64748b;
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.btn-cancel:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.btn-primary {
+  background: #3b82f6;
+  color: #ffffff;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+  transition: all 0.3s;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-primary:hover {
+  background: #2563eb;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+}
+
+.btn-submit {
+  background: #10b981;
+}
+
+.btn-submit:hover {
+  background: #059669;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.25);
+}
+
+/* ANIMATIONS */
+.fade-enter-active, .fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+.fade-enter-from, .fade-leave-to {
+  opacity: 0;
 }
 
 .modal-fade-enter-active,
@@ -574,175 +1210,12 @@ section {
 
 .modal-fade-enter-active .modal-box,
 .modal-fade-leave-active .modal-box {
-  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); 
 }
 
 .modal-fade-enter-from .modal-box,
 .modal-fade-leave-to .modal-box {
-  transform: translateY(-50px) scale(0.9); 
+  transform: translateY(20px) scale(0.95); 
   opacity: 0;
-}
-
-.modal-overlay {
-  position: fixed;
-  top: 0; 
-  left: 0; 
-  width: 100%; 
-  height: 100%;
-  background-color: rgba(0, 0, 0, 0.5); 
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 1000; 
-}
-
-.modal-box {
-  background-color: #fff;
-  max-width:90%;
-  width: 800px;
-  height: auto;
-  border-radius:10px;
-  overflow: hidden;
-  box-shadow: 0 5px 15px rgba(0,0,0,0.3);
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: 60px;
-  background-color: #000;
-  color:#fff;
-}
-
-.modal-header h4 {
-  padding:10px 20px;
-}
-
-.modal-header .fa-solid{
-  padding-right: 30px;
-}
-
-.modal-header .fa-solid:hover {
-  color: yellow;
-  transition: 0.3s;
-  transform: scale(1.2);
-}
-
-.form-group {
-  padding:0 20px;
-}
-
-.form-control {
-  width: 100%;
-  height: 40px;
-  padding: 0 15px;       
-  margin-top: 10px;       
-  border: 1px solid #ccc;
-  border-radius: 8px;      
-  font-size: 15px;         
-  outline: none;
-  cursor: pointer;
-}
-
-.form-group label {
-  font-weight: bold;
-  color: #333;
-  display: block;
-  margin-top: 20px; 
-}
-
-.modal-footer {
-  display: flex;
-  justify-content: space-between; 
-  align-items: center;
-  padding: 15px 20px 25px 20px;  
-  margin-top: 10px;
-}
-
-.back-link {
-  font-weight: bold;
-  cursor: pointer;
-  color: #333;
-  text-decoration: none;
-}
-
-.back-link:hover {
-  color: red;
-  transition :0.3s;
-  transform: scale(1.05);
-}
-
-.btn-confirm {
-  background-color: #d32f2f;
-  color: white;
-  border: none;
-  padding: 10px 30px;
-  border-radius: 25px;
-  font-weight: bold;
-  font-size: 16px;
-  cursor: pointer;
-  transition: 0.3s;
-}
-
-.btn-confirm:hover {
-  background-color: #b71c1c;
-  transform: scale(1.05); 
-}
-
-.detail-box {
-  width: 700px; 
-  max-height: 90vh; 
-  display: flex;
-  flex-direction: column;
-}
-
-.scrollable-body {
-  overflow-y: auto; 
-  padding-right: 10px; 
-}
-
-.form-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 15px; 
-}
-
-.half-width {
-  width: 48%; 
-}
-
-.textarea-box {
-  height: auto;
-  padding: 15px;
-  border-radius: 15px;
-  resize: vertical; 
-}
-
-.checkbox-group {
-  display: flex;
-  flex-wrap: wrap; 
-  gap: 15px;
-  margin-top: 10px;
-}
-
-.price-hint {
-  display: block;
-  margin-top: 5px;
-  color: #28a745; 
-  font-weight: bold;
-  font-size: 14px;
-}
-
-.checkbox-item {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-weight: normal;
-  cursor: pointer;
-}
-
-.file-input {
-  margin-top: 10px;
 }
 </style>

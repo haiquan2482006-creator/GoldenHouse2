@@ -8,6 +8,9 @@ const userSchema = new mongoose.Schema({
     password_hash: { type: String, required: true },
     phone_number: { type: String },
     role: { type: String, default: 'user' },
+    isLocked: { type: Boolean, default: false },
+    lockReason: { type: String },
+    lockUntil: { type: Date },
     created_at: { type: Date, default: Date.now }
 }, {
     toJSON: { virtuals: true },

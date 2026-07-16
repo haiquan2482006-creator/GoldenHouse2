@@ -1,88 +1,83 @@
 const express = require('express');
 const router = express.Router();
-const Property = require('../models/Property');
 const multer = require('multer');
 const path = require('path');
+const fs = require('fs');
 
-// 1. Cấu hình nơi lưu trữ ảnh (Storage)
+const Property = require('../models/Property');
+const PropertyImage = require('../models/PropertyImage');
+
+// 1. Tạo thư mục 'uploads' nếu chưa có để chứa ảnh
+const uploadDir = path.join(__dirname, '../uploads');
+if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir);
+}
+
+// 2. Cấu hình Multer (Nơi lưu ảnh và tên ảnh)
 const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, 'uploads/'); // Ảnh sẽ được lưu vào thư mục uploads/ ở gốc dự án backend
-  },
-  filename: function (req, file, cb) {
-    // Đặt tên file là: thời-gian-hiện-tại-tên-gốc.jpg (để tránh trùng tên)
-    cb(null, Date.now() + '-' + file.originalname);
-  }
-});
-
-// Kiểm tra định dạng file (chỉ cho phép ảnh)
-const fileFilter = (req, file, cb) => {
-  if (file.mimetype.startsWith('image/')) {
-    cb(null, true);
-  } else {
-    cb(new Error('Chỉ được phép tải lên định dạng hình ảnh!'), false);
-  }
-};
-
-const upload = multer({ 
-  storage: storage,
-  fileFilter: fileFilter 
-});
-
-// --- CÁC API ---
-
-// 2. API Lấy tất cả danh sách nhà
-router.get('/', async (req, res) => {
-  try {
-    const properties = await Property.find().sort({ createdAt: -1 }); // Hiện tin mới nhất lên đầu
-    res.json(properties);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-});
-
-// 3. API Đăng tin mới (Kèm tải ảnh trực tiếp)
-// 'image' là tên của field mà bạn sẽ gửi từ Frontend (FormData)
-router.post('/', upload.single('image'), async (req, res) => {
-  try {
-    // Lấy thông tin từ body (text)
-    const { title, description, address, price, area, category, transaction_type, property_type, district, city } = req.body;
-    
-    // Xử lý link ảnh: Nếu có file tải lên, ta tạo đường dẫn URL cho nó
-    let imagePath = '';
-    if (req.file) {
-        // Chỉ lưu 'uploads/ten-file', không lưu cả cái http:// localhost...
-        imagePath = `uploads/${req.file.filename}`; 
+    destination: function (req, file, cb) {
+        cb(null, 'uploads/'); 
+    },
+    filename: function (req, file, cb) {
+        // Đổi tên ảnh để không bị trùng (Thêm thời gian hiện tại vào trước tên gốc)
+        cb(null, Date.now() + '-' + file.originalname.replace(/\s/g, ''));
     }
+});
+const upload = multer({ storage: storage });
 
-    const newProperty = new Property({
-        title,
-        description,
-        price,
-        area,
-        // Cấu trúc mới theo ERD
-        property_type: property_type || category, // Ưu tiên property_type, fallback sang category
-        transaction_type: transaction_type || 'Bán', // Mặc định là Bán nếu không gửi
-        location: {
-            address: address,
-            district: district || '',
-            city: city || ''
-        },
-        status: 'available',
-        created_at: Date.now(),
+// 3. API xử lý Đăng tin mới (Nhận tối đa 10 ảnh)
+router.post('/', upload.array('images', 10), async (req, res) => {
+    try {
+        const { user_id, title, description, transaction_type, property_type, price, area, bedrooms, bathrooms, status, location, features } = req.body;
 
-        // Dữ liệu cũ để tương thích ngược
-        address,
-        category: category || property_type,
-        images: imagePath ? [imagePath] : [],
-        createdAt: Date.now()
-    });
+        // Chuyển lại chuỗi JSON thành Object (Do frontend gửi lên bằng formData)
+        const parsedLocation = JSON.parse(location);
+        const parsedFeatures = JSON.parse(features);
 
-    const savedProperty = await newProperty.save();
-    res.status(201).json(savedProperty);
-  } catch (err) {
-    res.status(400).json({ message: err.message });
-  }
+        // BƯỚC A: Lưu thông tin vào bảng properties
+        const newProperty = new Property({
+            user_id: user_id, 
+            title,
+            description,
+            transaction_type,
+            property_type,
+            price: Number(price),
+            area: Number(area),
+            bedrooms: Number(bedrooms),
+            bathrooms: Number(bathrooms),
+            status,
+            location: parsedLocation,
+            features: parsedFeatures
+        });
+
+        const savedProperty = await newProperty.save();
+
+        // BƯỚC B: Lưu link ảnh vào bảng property_images
+        if (req.files && req.files.length > 0) {
+            const imageDocs = req.files.map((file, index) => ({
+                property_id: savedProperty._id,
+                // Tạo đường link trỏ thẳng tới ảnh
+                image_url: `uploads/${file.filename}`, 
+                is_thumbnail: index === 0 // Ảnh đầu tiên tự động làm ảnh bìa
+            }));
+            await PropertyImage.insertMany(imageDocs);
+        }
+
+        res.status(201).json({ success: true, message: 'Đăng bài thành công!' });
+    } catch (error) {
+        console.error("Lỗi Đăng tin:", error);
+        res.status(500).json({ success: false, message: 'Lỗi hệ thống khi đăng tin' });
+    }
+});
+
+// 4. API Lấy tất cả danh sách nhà
+router.get('/', async (req, res) => {
+    try {
+        const properties = await Property.find().populate('propertyImages').sort({ createdAt: -1 }); // Hiện tin mới nhất lên đầu
+        res.json(properties);
+    } catch (err) {
+        res.status(500).json({ message: err.message });
+    }
 });
 
 module.exports = router;

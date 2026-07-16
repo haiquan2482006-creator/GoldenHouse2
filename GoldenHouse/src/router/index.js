@@ -6,7 +6,9 @@ const routes = [
   { path: '/login', component: () => import('../pages/Login.vue') }, // Trang đăng nhập sau này
   { path: '/register', component: () => import('../pages/Register.vue') }, // Trang đăng ký sau này
   { path: '/post-property', component: () => import('../pages/PostProperty.vue'), meta: { requiresAuth: true} },
-  { path: '/AdminDashboard', component: () => import('../pages/AdminDashboard.vue'), meta: { requiresAuth: true} }
+  { path: '/UserDashboard', component: () => import('../pages/UserDashboard.vue'), meta: { requiresAuth: true} },
+  { path: '/AdminDashboard', component: () => import('../pages/AdminDashboard.vue'), meta: { requiresAuth: true} },
+  { path: '/property/:id', component: () => import('../pages/PropertyDetail.vue'), meta: { requiresAuth: true} }
 ];
 
 const router = createRouter({
@@ -16,10 +18,28 @@ const router = createRouter({
 
 router.beforeEach((to, from, next) => {
   // Lấy thông tin user từ localStorage
-  const loggedInUser = localStorage.getItem('user');
+  const loggedInUserStr = localStorage.getItem('user');
+
+  if (loggedInUserStr) {
+    try {
+      const user = JSON.parse(loggedInUserStr);
+      // Nếu là admin, bắt buộc phải truy cập trang AdminDashboard (trừ trang đăng nhập /login)
+      if (user && user.role === 'admin' && to.path !== '/AdminDashboard' && to.path !== '/login') {
+        next('/AdminDashboard');
+        return;
+      }
+      // Nếu là user thường, không được phép truy cập trang AdminDashboard
+      if (user && user.role !== 'admin' && to.path === '/AdminDashboard') {
+        next('/UserDashboard');
+        return;
+      }
+    } catch (e) {
+      console.error("Lỗi parse user:", e);
+    }
+  }
 
   // Nếu trang sắp tới (to) yêu cầu đăng nhập VÀ chưa có thông tin user
-  if (to.meta.requiresAuth && !loggedInUser) {
+  if (to.meta.requiresAuth && !loggedInUserStr) {
     alert("Bạn cần đăng nhập để truy cập trang này!");
     next('/login'); // Bắt quay xe về trang đăng nhập
   } else {

@@ -45,8 +45,12 @@
             alert("Chào mừng " + response.data.user.name);
             // Lưu thông tin vào localStorage để giữ trạng thái đăng nhập
             localStorage.setItem('user', JSON.stringify(response.data.user));
-            // Chuyển hướng về trang chủ
-            router.push('/');
+            // Chuyển hướng theo vai trò
+            if (response.data.user.role === 'admin') {
+                router.push('/AdminDashboard');
+            } else {
+                router.push('/');
+            }
         }
     } catch (error) {
         alert(error.response?.data?.message || "Đăng nhập thất bại");

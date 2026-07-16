@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router(); // ĐÂY LÀ DÒNG BẠN BỊ THIẾU GÂY RA LỖI
 const bcrypt = require('bcrypt');
-const User = require('../models/User');
+const User = require('../models/user');
 
 // ==========================================
 // API ĐĂNG NHẬP
@@ -24,14 +24,33 @@ router.post('/login', async (req, res) => {
             return res.status(401).json({ success: false, message: "Sai tài khoản hoặc mật khẩu" });
         }
 
-        // 3. Đăng nhập thành công
+        // 3. Kiểm tra khóa tài khoản
+        if (user.isLocked) {
+            if (user.lockUntil && user.lockUntil > Date.now()) {
+                const timeStr = new Date(user.lockUntil).toLocaleString('vi-VN');
+                return res.status(403).json({
+                    success: false,
+                    message: `Tài khoản của bạn đã bị khóa. Lý do: ${user.lockReason || 'Không có'}. Mở khóa lúc: ${timeStr}`
+                });
+            } else {
+                // Quá hạn khóa -> Tự động mở khóa
+                user.isLocked = false;
+                user.lockReason = undefined;
+                user.lockUntil = undefined;
+                await user.save();
+            }
+        }
+
+        // 4. Đăng nhập thành công
         res.status(200).json({ 
             success: true, 
             message: "Đăng nhập thành công", 
             user: { 
+                _id: user._id,
                 name: user.name, 
                 role: user.role,
-                email: user.email
+                email: user.email,
+                username: user.username
             } 
         });
         

@@ -57,7 +57,7 @@ router.post('/', upload.array('images', 10), async (req, res) => {
             const imageDocs = req.files.map((file, index) => ({
                 property_id: savedProperty._id,
                 // Tạo đường link trỏ thẳng tới ảnh
-                image_url: `http://localhost:5000/uploads/${file.filename}`, 
+                image_url: `uploads/${file.filename}`, 
                 is_thumbnail: index === 0 // Ảnh đầu tiên tự động làm ảnh bìa
             }));
             await PropertyImage.insertMany(imageDocs);
@@ -67,6 +67,64 @@ router.post('/', upload.array('images', 10), async (req, res) => {
     } catch (error) {
         console.error("Lỗi Đăng tin:", error);
         res.status(500).json({ success: false, message: 'Lỗi hệ thống khi đăng tin' });
+    }
+});
+
+// 4. API Lấy tất cả danh sách nhà
+router.get('/', async (req, res) => {
+    try {
+        const properties = await Property.find().populate('propertyImages').populate('user_id').sort({ createdAt: -1 }); // Hiện tin mới nhất lên đầu
+        res.json(properties);
+    } catch (err) {
+        res.status(500).json({ message: err.message });
+    }
+});
+
+// 5. API phê duyệt bài đăng
+router.put('/:id/approve', async (req, res) => {
+    try {
+        const property = await Property.findByIdAndUpdate(
+            req.params.id,
+            { status: 'Đang Mở Bán' },
+            { new: true }
+        );
+        if (!property) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy bài đăng' });
+        }
+        res.json({ success: true, message: 'Phê duyệt bài đăng thành công', data: property });
+    } catch (error) {
+        console.error("Lỗi duyệt bài:", error);
+        res.status(500).json({ success: false, message: 'Lỗi hệ thống khi duyệt bài' });
+    }
+});
+
+// 6. API xóa bài đăng
+router.delete('/:id', async (req, res) => {
+    const { reason } = req.body;
+    try {
+        const property = await Property.findById(req.params.id);
+        if (!property) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy bài đăng' });
+        }
+
+        // Tạo thông báo nếu có lý do xóa (tức là xóa bởi admin)
+        if (reason) {
+            const Notification = require('../models/notification');
+            const newNotif = new Notification({
+                user_id: property.user_id,
+                title: 'Bài đăng đã bị xóa bởi Admin',
+                message: `Bài đăng "${property.title}" của bạn đã bị xóa. Lý do: ${reason}`
+            });
+            await newNotif.save();
+        }
+
+        await Property.findByIdAndDelete(req.params.id);
+        // Xóa cả ảnh liên quan
+        await PropertyImage.deleteMany({ property_id: req.params.id });
+        res.json({ success: true, message: 'Xóa bài đăng thành công' });
+    } catch (error) {
+        console.error("Lỗi xóa bài:", error);
+        res.status(500).json({ success: false, message: 'Lỗi hệ thống khi xóa bài' });
     }
 });
 

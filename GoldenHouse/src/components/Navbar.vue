@@ -58,7 +58,11 @@ const handleLogout = () => {
                 <span>Xin chào, <b>{{ currentUser.name }}</b></span>
               </div>
               <ul class="profile-menu-list">
-                <li><router-link to="/AdminDashboard">Quản lý tin đăng</router-link></li>
+                <li>
+                  <router-link :to="currentUser.role === 'admin' ? '/AdminDashboard' : '/UserDashboard'">
+                    Quản lý tin đăng
+                  </router-link>
+                </li>
                 <li><router-link to="">Cài đặt tài khoản</router-link></li>
                 <!-- Nút Đăng xuất -->
                 <li class="logout-item" @click="handleLogout">Đăng xuất</li>
