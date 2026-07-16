@@ -407,12 +407,6 @@ const formatTime = (timeStr) => {
   return new Date(timeStr).toLocaleString('vi-VN');
 };
 
-// Đăng xuất
-const handleLogout = () => {
-  localStorage.removeItem('user');
-  router.push('/login');
-};
-
 // Chạy khi khởi tạo
 onMounted(() => {
   if (!loggedInUser.value || loggedInUser.value.role === 'admin') {
