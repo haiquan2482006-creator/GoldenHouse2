@@ -40,6 +40,15 @@ router.put('/:id/lock', async (req, res) => {
         user.isLocked = true;
         user.lockReason = reason || 'Vi phạm điều khoản';
         user.lockUntil = lockUntil;
+        if (!user.lockHistory) {
+            user.lockHistory = [];
+        }
+        user.lockHistory.push({
+            lockedAt: new Date(),
+            durationMinutes: minutes,
+            reason: reason || 'Vi phạm điều khoản',
+            unlockAt: lockUntil
+        });
         await user.save();
 
         res.json({ 

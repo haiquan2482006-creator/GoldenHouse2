@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router';
 import AOS from 'aos';
 import 'aos/dist/aos.css' //animation
 import Navbar from '../components/Navbar.vue';
+import navbarfooter from '../components/navbarfooter.vue';
 
 const router = useRouter();
 
@@ -124,7 +125,7 @@ const getImageUrl = (item) => {
 };
 
 // Tìm kiếm
-const searchType = ref('');
+const searchPriceRange = ref('');
 const searchAddress = ref('');
 const filteredProperties = ref([]);
 
@@ -132,7 +133,6 @@ const handleSearch = () => {
   const searchVal = removeAccents(searchAddress.value);
   const keywords = searchVal.split(' ').filter(k => k !== ''); // Tách từng từ
   filteredProperties.value = properties.value.filter(item => {
-    const matchesType = !searchType.value || item.category === searchType.value;
     // Lọc theo địa chỉ & tiêu đề (Thông minh: không dấu + chứa các từ khóa)
     const addressVal = removeAccents(item.address || '');
     const titleVal = removeAccents(item.title || '');
@@ -140,9 +140,25 @@ const handleSearch = () => {
     const matchesAddress = !searchAddress.value || keywords.every(kw => 
       addressVal.includes(kw) || titleVal.includes(kw)
     );
-    return matchesType && matchesAddress;
+    
+    // Lọc theo khoảng giá
+    let matchesPrice = true;
+    const priceVal = Number(item.price);
+    if (searchPriceRange.value === 'under_1b') {
+      matchesPrice = priceVal < 1000000000;
+    } else if (searchPriceRange.value === '1b_3b') {
+      matchesPrice = priceVal >= 1000000000 && priceVal <= 3000000000;
+    } else if (searchPriceRange.value === '3b_5b') {
+      matchesPrice = priceVal >= 3000000000 && priceVal <= 5000000000;
+    } else if (searchPriceRange.value === '5b_10b') {
+      matchesPrice = priceVal >= 5000000000 && priceVal <= 10000000000;
+    } else if (searchPriceRange.value === 'above_10b') {
+      matchesPrice = priceVal > 10000000000;
+    }
+    
+    return matchesAddress && matchesPrice;
   });
-  
+  currentPage.value = 1;
 };
 
 // Cập nhật filteredProperties khi dữ liệu tải xong
@@ -161,9 +177,10 @@ onMounted(async () => {
 
 // Hàm để đưa mọi thứ về trạng thái ban đầu
 const resetSearch = () => {
-  searchType.value = '';     // Xóa loại bất động sản đã chọn
+  searchPriceRange.value = '';     // Xóa khoảng giá đã chọn
   searchAddress.value = '';  // Xóa nội dung ô tìm kiếm địa chỉ
   currentPage.value = 1;     // Đưa về trang đầu tiên
+  filteredProperties.value = properties.value;
 };
 
 //phân trang 
@@ -250,12 +267,14 @@ onMounted(() => {
     <section class="search-section">
       <div class="container search-box">
         <form @submit.prevent="handleSearch"   class="search-form">
-           <select class="search-input" v-model="searchType">
-              <option value="" disabled selected >Chọn loại bất động sản</option>
-              <option value="Nhà bán">Nhà bán</option>
-              <option value="Đất nền">Đất nền</option>
-              <option value="Căn hộ chung cư">Căn hộ chung cư</option>
-              <option value="Mặt bằng kinh doanh">Mặt bằng kinh doanh</option>
+           <select class="search-input" v-model="searchPriceRange">
+              <option value="" disabled selected>Chọn mức giá</option>
+              <option value="all">Tất cả mức giá</option>
+              <option value="under_1b">Dưới 1 tỷ</option>
+              <option value="1b_3b">1 đến 3 tỷ</option>
+              <option value="3b_5b">3 đến 5 tỷ</option>
+              <option value="5b_10b">5 đến 10 tỷ</option>
+              <option value="above_10b">Trên 10 tỷ</option>
            </select>
 
            <input type="text" class="search-input" placeholder="Nhập địa chỉ muốn tìm" v-model="searchAddress">
@@ -399,6 +418,7 @@ onMounted(() => {
           </div>
       </div>
      </section>
+     <navbarfooter/>
   </div>
 </template>
 

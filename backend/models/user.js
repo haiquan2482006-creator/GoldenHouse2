@@ -11,6 +11,12 @@ const userSchema = new mongoose.Schema({
     isLocked: { type: Boolean, default: false },
     lockReason: { type: String },
     lockUntil: { type: Date },
+    lockHistory: [{
+        lockedAt: { type: Date, default: Date.now },
+        durationMinutes: { type: Number },
+        reason: { type: String },
+        unlockAt: { type: Date }
+    }],
     created_at: { type: Date, default: Date.now }
 }, {
     toJSON: { virtuals: true },

@@ -129,7 +129,7 @@
             </thead>
             <tbody>
               <tr v-for="user in usersList" :key="user._id">
-                <td><strong>{{ user.username }}</strong></td>
+                <td class="clickable-username" @click="openUserDetailModal(user)"><strong>{{ user.username }}</strong></td>
                 <td>{{ user.full_name }}</td>
                 <td>{{ user.email }}</td>
                 <td>{{ user.phone_number || 'Chưa cập nhật' }}</td>
@@ -211,7 +211,117 @@
         </div>
       </div>
     </div>
+    <!-- MODAL CHI TIẾT TÀI KHOẢN (Dành cho ADMIN) -->
+    <div v-if="showUserDetailModal" class="modal-overlay">
+      <div class="modal-content detail-modal fade-in">
+        <div class="modal-header">
+          <h3 class="modal-title"><i class="fa-solid fa-user-tag"></i> Chi tiết tài khoản</h3>
+          <button class="close-btn" @click="closeUserDetailModal"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        
+        <div class="modal-body scrollable-body">
+          <!-- Thông tin định danh -->
+          <div class="info-section">
+            <h4 class="info-title"><i class="fa-solid fa-id-card"></i> Thông tin định danh</h4>
+            <div class="info-grid">
+              <div class="info-item">
+                <span class="info-label">Tên tài khoản:</span>
+                <span class="info-value">{{ selectedUserDetail?.username }}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">Họ và tên:</span>
+                <span class="info-value">{{ selectedUserDetail?.full_name }}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">Email:</span>
+                <span class="info-value">{{ selectedUserDetail?.email }}</span>
+              </div>
+              <div class="info-item">
+                <span class="info-label">Số điện thoại:</span>
+                <span class="info-value">{{ selectedUserDetail?.phone_number || 'Chưa cập nhật' }}</span>
+              </div>
+            </div>
+          </div>
 
+          <!-- Lịch sử hoạt động -->
+          <div class="info-section">
+            <h4 class="info-title"><i class="fa-solid fa-chart-line"></i> Lịch sử hoạt động</h4>
+            <div class="info-grid">
+              <div class="info-item">
+                <span class="info-label">Ngày tạo tài khoản:</span>
+                <span class="info-value">{{ formatDate(selectedUserDetail?.created_at) }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Lịch sử vi phạm -->
+          <div class="info-section">
+            <h4 class="info-title"><i class="fa-solid fa-triangle-exclamation"></i> Lịch sử vi phạm</h4>
+            <div v-if="selectedUserDetail?.lockHistory && selectedUserDetail.lockHistory.length > 0" class="lock-history-list">
+              <table class="nested-table">
+                <thead>
+                  <tr>
+                    <th>Ngày khóa</th>
+                    <th>Thời gian khóa</th>
+                    <th>Lý do</th>
+                    <th>Mở khóa lúc</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(log, idx) in selectedUserDetail.lockHistory" :key="idx">
+                    <td>{{ formatTime(log.lockedAt) }}</td>
+                    <td>{{ log.durationMinutes }} phút</td>
+                    <td>{{ log.reason }}</td>
+                    <td>{{ formatTime(log.unlockAt) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div v-else class="no-history">
+              <span class="status-badge success">Tài khoản chưa từng bị khóa</span>
+            </div>
+          </div>
+
+          <!-- Danh sách bài đăng -->
+          <div class="info-section">
+            <h4 class="info-title"><i class="fa-solid fa-clipboard-list"></i> Danh sách bài đăng ({{ userProperties.length }})</h4>
+            <div v-if="userProperties.length > 0" class="user-properties-list">
+              <table class="nested-table">
+                <thead>
+                  <tr>
+                    <th>Mã tin</th>
+                    <th>Tiêu đề</th>
+                    <th>Giá</th>
+                    <th>Diện tích</th>
+                    <th>Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="prop in userProperties" :key="prop._id">
+                    <td>{{ prop._id.substring(prop._id.length - 6).toUpperCase() }}</td>
+                    <td>{{ prop.title }}</td>
+                    <td>{{ formatPrice(prop.price) }}</td>
+                    <td>{{ prop.area }} m²</td>
+                    <td>
+                      <span class="status-badge" :class="{
+                        'success': prop.status === 'Đang Mở Bán',
+                        'warning': prop.status === 'Chờ phê duyệt',
+                        'danger': prop.status === 'Đã xóa' || prop.status === 'Tạm ngưng'
+                      }">
+                        {{ prop.status }}
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div v-else class="no-history">
+              Chưa có bài đăng nào.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -410,6 +520,41 @@ const deleteUser = async (id) => {
       console.error(error);
     }
   }
+};
+
+// State for User Detail Modal
+const showUserDetailModal = ref(false);
+const selectedUserDetail = ref(null);
+
+const openUserDetailModal = (user) => {
+  selectedUserDetail.value = user;
+  showUserDetailModal.value = true;
+};
+
+const closeUserDetailModal = () => {
+  showUserDetailModal.value = false;
+  selectedUserDetail.value = null;
+};
+
+// Computed property to get properties posted by the selected user
+const userProperties = computed(() => {
+  if (!selectedUserDetail.value) return [];
+  return properties.value.filter(prop => {
+    if (typeof prop.user_id === 'object' && prop.user_id !== null) {
+      return prop.user_id._id === selectedUserDetail.value._id;
+    }
+    return prop.user_id === selectedUserDetail.value._id;
+  });
+});
+
+const formatDate = (timeStr) => {
+  if (!timeStr) return '';
+  return new Date(timeStr).toLocaleDateString('vi-VN');
+};
+
+const formatPrice = (val) => {
+  if (!val || isNaN(val)) return 'Liên hệ';
+  return val.toLocaleString('vi-VN') + ' VNĐ';
 };
 
 // Đăng xuất
@@ -854,5 +999,127 @@ onMounted(() => {
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* CUSTOM STYLES FOR USER DETAIL MODAL */
+.modal-content.detail-modal {
+  max-width: 800px;
+  width: 90%;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.modal-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 20px;
+  color: #0f172a;
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+  color: #64748b;
+  transition: color 0.2s;
+}
+
+.close-btn:hover {
+  color: #0f172a;
+}
+
+.scrollable-body {
+  padding: 24px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.info-section {
+  margin-bottom: 28px;
+}
+
+.info-title {
+  font-size: 16px;
+  color: #1e293b;
+  margin-top: 0;
+  margin-bottom: 12px;
+  border-bottom: 2px solid #f1f5f9;
+  padding-bottom: 6px;
+  font-weight: 600;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.info-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.info-label {
+  font-size: 12px;
+  color: #64748b;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.info-value {
+  font-size: 15px;
+  color: #0f172a;
+  font-weight: 500;
+}
+
+.nested-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+
+.nested-table th, .nested-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 14px;
+}
+
+.nested-table th {
+  background-color: #f8fafc;
+  color: #475569;
+  font-weight: 600;
+}
+
+.nested-table tr:hover {
+  background-color: #f1f5f9;
+}
+
+.clickable-username {
+  color: #2563eb;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.clickable-username:hover {
+  color: #1d4ed8;
+  text-decoration: underline;
+}
+
+.no-history {
+  color: #64748b;
+  font-size: 14px;
+  padding: 8px 0;
 }
 </style>

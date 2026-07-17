@@ -28,12 +28,16 @@ const selectedDistrict = ref('');
 const selectedWard = ref('');
 const detailedAddress = ref(''); 
 
+const handleExit = () => {
+  window.location.href = '/';
+};
+
 // Hàm chặn gõ dấu âm, dấu cộng và chữ 'e'
-const preventNegative = (e) => {
+function preventNegative(e) {
   if (e.key === '-' || e.key === '+' || e.key === 'e') {
     e.preventDefault();
   }
-};
+}
 
 // bảng thông tin chi tiết dự án  
 const isDetailModalOpen = ref(false);
@@ -158,8 +162,8 @@ const handleFileChange = (event) => {
 };
 
 const submitProperty = async () => {
-  if (!title.value || !propertyType.value || !price.value || !area.value || selectedImages.value.length === 0) {
-    alert("Vui lòng nhập đầy đủ Tiêu đề, Loại bất động sản, Giá, Diện tích và chọn ít nhất 1 hình ảnh!");
+  if (!title.value || !price.value || !area.value || selectedImages.value.length === 0) {
+    alert("Vui lòng nhập đầy đủ Tiêu đề, Giá, Diện tích và chọn ít nhất 1 hình ảnh!");
     return;
   }
 
@@ -229,6 +233,8 @@ const submitProperty = async () => {
     alert("Có lỗi xảy ra khi đăng bài.");
   }
 };
+
+
 </script>
 
 <template>
@@ -238,7 +244,7 @@ const submitProperty = async () => {
         <h3 class="header-title">
           <i class="fa-solid fa-house-chimney"></i> Tạo Bài Đăng Mới
         </h3>
-        <button class="exit-btn">
+        <button class="exit-btn" @click="handleExit">
           <span>Thoát</span> <i class="fa-solid fa-arrow-right-from-bracket"></i>
         </button>
       </div>
@@ -382,21 +388,7 @@ const submitProperty = async () => {
                 <input type="text" class="custom-input" v-model="title" placeholder="VD: Bán căn hộ cao cấp 2 phòng ngủ Quận 1">
               </div>
 
-              <div class="form-group">
-                <label>Loại Bất Động Sản <span class="required">*</span></label>
-                <div class="property-type-pills">
-                  <button 
-                    v-for="type in ['Nhà bán', 'Đất nền', 'Căn hộ chung cư', 'Mặt bằng kinh doanh']" 
-                    :key="type"
-                    type="button"
-                    class="pill-btn"
-                    :class="{ active: propertyType === type }"
-                    @click="propertyType = type"
-                  >
-                    {{ type }}
-                  </button>
-                </div>
-              </div>
+
 
               <div class="form-row">
                 <div class="form-group">
