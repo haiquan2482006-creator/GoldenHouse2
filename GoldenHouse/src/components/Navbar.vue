@@ -39,7 +39,7 @@ const handleLogout = () => {
             </ul>
           </li>
           <li><router-link to="">Giới thiệu</router-link></li>
-          <li><router-link to="">Cho thuê</router-link></li>
+          <li><router-link to="/for-rent">Cho thuê</router-link></li>
           <li><router-link to="/post-property">Đăng Bán</router-link></li>
         </ul>
 
@@ -132,7 +132,7 @@ const handleLogout = () => {
 
   .menu li a:hover {
     color: #000000;
-    background-color: #72fd0f;
+    background-color: #fbbf24;
     transition: 0.4s;
   }
 
@@ -165,7 +165,7 @@ const handleLogout = () => {
 
   .sub-menu li a:hover {
     background-color: #666; 
-    color: #72fd0f;
+    color: #fbbf24;
   }
 
   .btn-contact {
