@@ -57,16 +57,18 @@ const priceToText = computed(() => {
   const num = Number(price.value);
   if (isNaN(num)) return 'Vui lòng nhập số hợp lệ';
 
+  const suffix = transactionType.value === 'bán' ? '' : ' / tháng';
+
   if (num >= 1000000000) {
     const ty = Math.floor(num / 1000000000);
     const trieu = Math.floor((num % 1000000000) / 1000000);
-    return trieu > 0 ? `${ty} Tỷ ${trieu} Triệu` : `${ty} Tỷ`;
+    return (trieu > 0 ? `${ty} Tỷ ${trieu} Triệu` : `${ty} Tỷ`) + suffix;
   } else if (num >= 1000000) {
     const trieu = Math.floor(num / 1000000);
     const tramNgan = Math.floor((num % 1000000) / 100000);
-    return tramNgan > 0 ? `${trieu} Triệu ${tramNgan}00 Nghìn` : `${trieu} Triệu`;
+    return (tramNgan > 0 ? `${trieu} Triệu ${tramNgan}00 Nghìn` : `${trieu} Triệu`) + suffix;
   } else if (num > 0) {
-    return num.toLocaleString('vi-VN') + ' VNĐ';
+    return num.toLocaleString('vi-VN') + ' VNĐ' + suffix;
   } else {
     return '';
   }
@@ -153,17 +155,21 @@ const imagePreviews = ref([]);
 const handleFileChange = (event) => {
   const files = event.target.files;
   if (files && files.length > 0) {
-    selectedImages.value = Array.from(files);
+    const newFiles = Array.from(files);
+    selectedImages.value = [...selectedImages.value, ...newFiles];
     imagePreviews.value = selectedImages.value.map(file => URL.createObjectURL(file));
-  } else {
-    selectedImages.value = [];
-    imagePreviews.value = [];
   }
 };
 
+const removeImage = (index) => {
+  selectedImages.value.splice(index, 1);
+  imagePreviews.value.splice(index, 1);
+};
+
 const submitProperty = async () => {
-  if (!title.value || !price.value || !area.value || selectedImages.value.length === 0) {
-    alert("Vui lòng nhập đầy đủ Tiêu đề, Giá, Diện tích và chọn ít nhất 1 hình ảnh!");
+  const isRent = transactionType.value !== 'bán';
+  if (!title.value || !price.value || !area.value || (isRent && !propertyType.value) || selectedImages.value.length === 0) {
+    alert("Vui lòng nhập đầy đủ Tiêu đề, Giá, Diện tích" + (isRent ? ", Loại bất động sản" : "") + " và chọn ít nhất 1 hình ảnh!");
     return;
   }
 
@@ -388,7 +394,26 @@ const submitProperty = async () => {
                 <input type="text" class="custom-input" v-model="title" placeholder="VD: Bán căn hộ cao cấp 2 phòng ngủ Quận 1">
               </div>
 
-
+              <div v-if="transactionType !== 'bán'" class="form-group">
+                <label>Loại bất động sản <span class="required">*</span></label>
+                <div class="property-type-pills">
+                  <button 
+                    v-for="type in [
+                      { value: 'apartment', label: 'Căn hộ chung cư' },
+                      { value: 'house', label: 'Nhà riêng' },
+                      { value: 'villa', label: 'Biệt thự liền kề' },
+                      { value: 'room', label: 'Nhà trọ / Phòng trọ' }
+                    ]"
+                    :key="type.value"
+                    type="button"
+                    class="pill-btn"
+                    :class="{ active: propertyType === type.value }"
+                    @click="propertyType = type.value"
+                  >
+                    {{ type.label }}
+                  </button>
+                </div>
+              </div>
 
               <div class="form-row">
                 <div class="form-group">
@@ -461,11 +486,13 @@ const submitProperty = async () => {
                   <input type="file" multiple accept="image/*" class="hidden-file-input" @change="handleFileChange">
                 </div>
 
-                <!-- Preview Area -->
                 <transition-group name="fade" tag="div" class="preview-gallery" v-if="imagePreviews.length > 0">
                   <div v-for="(src, index) in imagePreviews" :key="src" class="preview-card">
                     <img :src="src" alt="Preview Image">
                     <span class="preview-badge" v-if="index === 0">Ảnh bìa</span>
+                    <button type="button" class="remove-img-btn" @click="removeImage(index)" title="Xóa ảnh">
+                      <i class="fa-solid fa-xmark"></i>
+                    </button>
                   </div>
                 </transition-group>
               </div>
@@ -1209,5 +1236,30 @@ const submitProperty = async () => {
 .modal-fade-leave-to .modal-box {
   transform: translateY(20px) scale(0.95); 
   opacity: 0;
+}
+
+.remove-img-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: rgba(239, 68, 68, 0.85);
+  color: #ffffff;
+  border: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  z-index: 10;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.remove-img-btn:hover {
+  background: rgba(220, 38, 38, 1);
+  transform: scale(1.1);
 }
 </style>

@@ -2,6 +2,7 @@
   import { ref } from 'vue';
   import axios from 'axios';
   import { useRouter } from 'vue-router';
+  import Swal from 'sweetalert2';
 
   // biến lưu giá trị nhập vào 
   const router = useRouter();
@@ -42,7 +43,14 @@
         });
 
         if (response.data.success) {
-            alert("Chào mừng " + response.data.user.name);
+            Swal.fire({
+            icon: 'success', // Dấu tick xanh
+            title: 'Thành công!',
+            text: 'Chào mừng ' + response.data.user.name + ' quay trở lại.',
+            timer: 2000, // Tự động đóng sau 2 giây (2000ms)
+            timerProgressBar: true, // Hiện thanh đếm ngược thời gian
+            showConfirmButton: false // Ẩn luôn nút OK để tự nó chuyển trang cho mượt
+            });
             // Lưu thông tin vào localStorage để giữ trạng thái đăng nhập
             localStorage.setItem('user', JSON.stringify(response.data.user));
             // Chuyển hướng theo vai trò
@@ -53,7 +61,14 @@
             }
         }
     } catch (error) {
-        alert(error.response?.data?.message || "Đăng nhập thất bại");
+         Swal.fire({
+            icon: 'error',
+            title: 'Lỗi!',
+            text: error.response?.data?.message || "Đăng nhập thất bại",
+            timer: 2000,
+            timerProgressBar: true,
+            showConfirmButton: false
+        });
     }
 };
 

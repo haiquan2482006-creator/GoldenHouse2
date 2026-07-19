@@ -1,10 +1,102 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
+import { useRouter } from 'vue-router';
+// 1. Phải import thêm hàm toast từ thư viện vào đây
+import { toast } from 'vue3-toastify'; 
+import 'vue3-toastify/dist/index.css';
+
+const router = useRouter();
 
 // Biến lưu thông tin user đang đăng nhập
 const currentUser = ref(null);
 // Biến trạng thái bật/tắt menu hồ sơ cá nhân
 const isDropdownOpen = ref(false);
+
+// Trạng thái yêu thích
+const isFavoritesOpen = ref(false);
+const favoriteList = ref([]);
+const favoriteCount = ref(0);
+
+const loadFavorites = () => {
+  const saved = localStorage.getItem('favorites');
+  if (saved) {
+    try {
+      favoriteList.value = JSON.parse(saved);
+      favoriteCount.value = favoriteList.value.length;
+    } catch (e) {
+      favoriteList.value = [];
+      favoriteCount.value = 0;
+    }
+  } else {
+    favoriteList.value = [];
+    favoriteCount.value = 0;
+  }
+};
+
+const toggleFavoritesDropdown = () => {
+  isFavoritesOpen.value = !isFavoritesOpen.value;
+  if (isFavoritesOpen.value) {
+    loadFavorites();
+  }
+};
+
+const removeFavorite = (id) => {
+  favoriteList.value = favoriteList.value.filter(item => item._id !== id);
+  localStorage.setItem('favorites', JSON.stringify(favoriteList.value));
+  favoriteCount.value = favoriteList.value.length;
+  window.dispatchEvent(new CustomEvent('favorites-updated', { detail: { id, isFavorited: false } }));
+  
+  // 2. Hiện thông báo khi XÓA 1 dự án (Dùng màu cam/info)
+  toast.info("Đã bỏ yêu thích dự án", {
+    autoClose: 2000,
+    position: 'top-right', 
+  });
+};
+
+const clearAllFavorites = () => {
+  favoriteList.value = [];
+  localStorage.removeItem('favorites');
+  favoriteCount.value = 0;
+  window.dispatchEvent(new CustomEvent('favorites-updated', { detail: { all: true } }));
+  
+  // 3. Hiện thông báo khi XÓA TOÀN BỘ (Dùng màu xanh/success)
+  toast.success("Đã làm sạch danh sách yêu thích", {
+    autoClose: 2000,
+    position: 'top-right',
+  });
+};
+
+const formatPrice = (value) => {
+  if (!value || isNaN(value)) return 'Liên hệ';
+  const numValue = Number(value);
+  if (numValue >= 1000000000) {
+    const ty = numValue / 1000000000;
+    return (ty % 1 === 0 ? ty : ty.toFixed(2).replace(/\.?0+$/, "")) + " tỷ";
+  } else if (numValue >= 1000000) {
+    const trieu = numValue / 1000000;
+    return (trieu % 1 === 0 ? trieu : trieu.toFixed(2).replace(/\.?0+$/, "")) + " triệu";
+  } else {
+    return new Intl.NumberFormat('vi-VN').format(numValue) + " đ";
+  }
+};
+
+const goToDetail = (id) => {
+  isFavoritesOpen.value = false;
+  router.push(`/property/${id}`);
+};
+
+// 4. Bắt sự kiện khi người dùng bấm THÊM yêu thích từ trang khác (Trang chủ, chi tiết...)
+const handleFavoritesUpdated = (event) => {
+  loadFavorites();
+  
+  // Kiểm tra nếu sự kiện này là do bấm "THÊM" (isFavorited = true) từ một trang khác
+  if (event && event.detail && event.detail.isFavorited === true) {
+    toast.success("Đã thêm vào danh sách yêu thích!", {
+      autoClose: 2000,
+      position: 'top-right',
+    });
+  }
+};
 
 // Kiểm tra khi web vừa load xem có tài khoản trong bộ nhớ không
 onMounted(() => {
@@ -12,6 +104,12 @@ onMounted(() => {
   if (storedUser) {
     currentUser.value = JSON.parse(storedUser);
   }
+  loadFavorites();
+  window.addEventListener('favorites-updated', handleFavoritesUpdated);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('favorites-updated', handleFavoritesUpdated);
 });
 
 // Hàm bật/tắt menu avatar
@@ -43,7 +141,38 @@ const handleLogout = () => {
           <li><router-link to="/post-property">Đăng Bán</router-link></li>
         </ul>
 
-        <div class="header-action">
+        <div class="header-action" style="display: flex; align-items: center; gap: 20px;">
+          <!-- Favorites Widget -->
+          <div v-if="currentUser" class="favorites-container">
+            <button class="favorites-btn" @click="toggleFavoritesDropdown" title="Danh sách yêu thích">
+              <i class="fa-solid fa-heart"></i>
+              <span v-if="favoriteCount > 0" class="favorites-badge">{{ favoriteCount }}</span>
+            </button>
+
+            <!-- Dropdown Favorites -->
+            <div v-if="isFavoritesOpen" class="favorites-dropdown">
+              <div class="favorites-header">
+                <span>Yêu thích ({{ favoriteCount }})</span>
+                <button class="clear-all-btn" @click="clearAllFavorites" v-if="favoriteCount > 0">Xóa hết</button>
+              </div>
+              <ul class="favorites-list" v-if="favoriteCount > 0">
+                <li v-for="item in favoriteList" :key="item._id" class="favorite-item">
+                  <img :src="item.images && item.images.length > 0 ? `http://localhost:5000/${item.images[0]}` : 'https://placehold.co/50x50?text=No+Image'" class="fav-item-img">
+                  <div class="fav-item-details" @click="goToDetail(item._id)">
+                    <span class="fav-item-title">{{ item.title }}</span>
+                    <span class="fav-item-price">{{ formatPrice(item.price) }}</span>
+                  </div>
+                  <button class="fav-remove-btn" @click="removeFavorite(item._id)" title="Bỏ yêu thích">
+                    <i class="fa-solid fa-trash-can"></i>
+                  </button>
+                </li>
+              </ul>
+              <div class="favorites-empty" v-else>
+                <i class="fa-regular fa-heart"></i>
+                <p>Chưa có bài đăng yêu thích</p>
+              </div>
+            </div>
+          </div>
           
           <!-- TRƯỜNG HỢP 1: ĐÃ ĐĂNG NHẬP -->
           <div v-if="currentUser" class="profile-container">
@@ -102,7 +231,7 @@ const handleLogout = () => {
     padding: 0 20px;
   }
 
-  .header-main img {
+  .header-main > a > img {
     height: 80px;
     padding-left: 40px;
   }
@@ -276,7 +405,182 @@ const handleLogout = () => {
   }
 
   .logout-item:hover {
-    background-color: #ffe6e6 !important; /* Đỏ nhạt khi hover nút Đăng xuất */
+    background-color: #ffe6e6 !important;
     color: red !important;
+  }
+
+  /* FAVORITES STYLES */
+  .favorites-container {
+    position: relative;
+  }
+
+  .favorites-btn {
+    background: none;
+    border: none;
+    color: #fca5a5;
+    font-size: 24px;
+    cursor: pointer;
+    position: relative;
+    padding: 6px;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .favorites-btn:hover {
+    color: #ef4444;
+    transform: scale(1.1);
+  }
+
+  .favorites-badge {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #2F2F2F;
+  }
+
+  .favorites-dropdown {
+    position: absolute;
+    top: 55px;
+    right: -50px;
+    width: 320px;
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    border: 1px solid #e2e8f0;
+    z-index: 1000;
+    overflow: hidden;
+    animation: slideDown 0.25s ease-out;
+  }
+
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .favorites-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 18px;
+    background: #f8fafc;
+    border-bottom: 1px solid #edf2f7;
+    font-weight: 700;
+    color: #1e293b;
+    font-size: 14px;
+  }
+
+  .clear-all-btn {
+    background: none;
+    border: none;
+    color: #ef4444;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: background 0.2s;
+  }
+
+  .clear-all-btn:hover {
+    background: #fecdd3;
+  }
+
+  .favorites-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+
+  .favorite-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 18px;
+    border-bottom: 1px solid #edf2f7;
+    transition: background 0.2s;
+  }
+
+  .favorite-item:hover {
+    background: #f8fafc;
+  }
+
+  .fav-item-img {
+    width: 70px;
+    height: 50px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid #e2e8f0;
+    flex-shrink: 0;
+  }
+
+  .fav-item-details {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+  }
+
+  .fav-item-title {
+    color: #1e293b;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 170px;
+  }
+
+  .fav-item-price {
+    color: #e5c158;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .fav-remove-btn {
+    background: none;
+    border: none;
+    color: #a0aec0;
+    cursor: pointer;
+    padding: 6px;
+    font-size: 14px;
+    transition: color 0.2s;
+  }
+
+  .fav-remove-btn:hover {
+    color: #ef4444;
+  }
+
+  .favorites-empty {
+    padding: 40px 20px;
+    text-align: center;
+    color: #a0aec0;
+  }
+
+  .favorites-empty i {
+    font-size: 32px;
+    margin-bottom: 10px;
+    display: block;
+  }
+
+  .favorites-empty p {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 500;
   }
 </style>

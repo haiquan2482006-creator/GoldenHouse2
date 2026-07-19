@@ -2,6 +2,9 @@
 import { ref } from 'vue';
 import axios from 'axios';
 import { useRouter } from 'vue-router';
+import 'vue3-toastify/dist/index.css';
+import { toast } from 'vue3-toastify';
+import Swal from 'sweetalert2';
 
 const router = useRouter();
 
@@ -54,7 +57,7 @@ const handleRegister = async () => {
 
     // 1. Kiểm tra xác nhận mật khẩu có khớp không
     if (password.value !== confirmPassword.value) {
-        alert("Mật khẩu xác nhận không trùng khớp!");
+        toast.info("Mật khẩu xác nhận không trùng khớp!");
         return; // Dừng lại, không gửi lên server
     }
 
@@ -69,11 +72,18 @@ const handleRegister = async () => {
         });
 
         if (response.data.success) {
-            alert("Đăng ký thành công! Đang chuyển hướng đến trang Đăng nhập...");
+            Swal.fire({
+            icon: 'success', // Dấu tick xanh
+            title: 'Thành công!',
+            text: "Đăng Ký thành công đang chuyển hướng đến trang đăng nhập",
+            timer: 2000, // Tự động đóng sau 2 giây (2000ms)
+            timerProgressBar: true, // Hiện thanh đếm ngược thời gian
+            showConfirmButton: false // Ẩn luôn nút OK để tự nó chuyển trang cho mượt
+            });
             router.push('/login'); // Đá người dùng về trang đăng nhập
         }
     } catch (error) {
-        alert(error.response?.data?.message || "Đăng ký thất bại");
+        toast.info(error.response?.data?.message || "Đăng ký thất bại");
     }
 };
 </script>

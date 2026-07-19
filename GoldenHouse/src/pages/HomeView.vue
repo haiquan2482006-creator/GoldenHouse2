@@ -39,7 +39,7 @@ onMounted(async () => {
   try {
     // Gọi API lấy danh sách nhà từ Backend cổng 5000
     const response = await axios.get('http://localhost:5000/api/properties');
-    properties.value = response.data.filter(item => item.status === 'Đang Mở Bán');
+    properties.value = response.data.filter(item => item.status === 'Đang Mở Bán' && item.transaction_type !== 'rent' && item.transaction_type !== 'Cho Thuê');
 
     await nextTick();
     AOS.refresh();
@@ -165,7 +165,7 @@ const handleSearch = () => {
 onMounted(async () => {
   try {
     const response = await axios.get('http://localhost:5000/api/properties');
-    const activeProps = response.data.filter(item => item.status === 'Đang Mở Bán');
+    const activeProps = response.data.filter(item => item.status === 'Đang Mở Bán' && item.transaction_type !== 'rent' && item.transaction_type !== 'Cho Thuê');
     properties.value = activeProps;
     filteredProperties.value = activeProps; // Gán ban đầu
   } catch (error) {
@@ -233,11 +233,45 @@ const fetchNews = async () => {
   }
 };
 
+// Favorite handling
+const favorites = ref([]);
+
+const loadFavorites = () => {
+  const saved = localStorage.getItem('favorites');
+  favorites.value = saved ? JSON.parse(saved) : [];
+};
+
+const isPropertyFavorited = (id) => {
+  return favorites.value.some(fav => fav._id === id);
+};
+
+const toggleFavoriteProperty = (item) => {
+  const storedUser = localStorage.getItem('user');
+  if (!storedUser) {
+    alert("Vui lòng đăng nhập để sử dụng chức năng yêu thích!");
+    router.push('/login');
+    return;
+  }
+  const isFav = isPropertyFavorited(item._id);
+  if (isFav) {
+    favorites.value = favorites.value.filter(fav => fav._id !== item._id);
+  } else {
+    favorites.value.push(item);
+  }
+  localStorage.setItem('favorites', JSON.stringify(favorites.value));
+  window.dispatchEvent(new CustomEvent('favorites-updated', { detail: { id: item._id, isFavorited: !isFav } }));
+};
+
 // Gọi hàm lấy tin tức khi trang web vừa load
 onMounted(() => {
   fetchNews();
+  loadFavorites();
+  window.addEventListener('favorites-updated', loadFavorites);
 });
 
+onUnmounted(() => {
+  window.removeEventListener('favorites-updated', loadFavorites);
+});
 </script>
 
 
@@ -292,7 +326,10 @@ onMounted(() => {
 <!-- phần sản phẩm  -->
     <section class="featured-projects">
         <div class="container">
-            <h2 class="section-title">DỰ ÁN NỔI BẬT</h2>
+            <div class="product-title">
+              <h2 class="section-title">DỰ ÁN NỔI BẬT</h2>
+            </div>
+
             <p class="section-subtitle">Danh sách các bất động sản mới nhất vừa được cập nhật</p>
 
             <div v-if="loading" class="loading-text">Đang tải dữ liệu...</div>
@@ -302,6 +339,9 @@ onMounted(() => {
                     <div class="card-image">
                         <img :src="item.images && item.images.length > 0 ? `http://localhost:5000/${item.images[0]}` : 'https://placehold.co/300x200?text=No+Image'" alt="Hình ảnh dự án">
                         <span v-if="item.isVip" class="badge-vip">VIP</span>
+                        <button class="favorite-heart-btn" :class="{ favorited: isPropertyFavorited(item._id) }" @click.stop="toggleFavoriteProperty(item)" title="Yêu thích">
+                            <i class="fa-solid fa-heart"></i>
+                        </button>
                     </div>
             
                     <div class="card-content">
@@ -354,7 +394,9 @@ onMounted(() => {
     </section>
     <!-- tin tức  -->
      <section class="Housing_news">
-      <h2 class="title"><b>Tin Tức Thị Trường</b></h2>
+      <div class="product-title">
+        <h2 class="section-title">Tin Tức Thị Trường</h2>
+      </div>
 
       <div v-if="newsLoading" style="text-align: center; padding: 20px;">
         Đang tải tin tức mới nhất...
@@ -559,6 +601,30 @@ onMounted(() => {
 
 /*phần sản phâm */
 
+.product-title {
+    position: relative;
+    display: inline-block;
+    text-align: center;
+    width: 100%;
+    padding-bottom: 12px; 
+}
+
+.product-title h2 {
+  font-size: 35px;
+}
+
+.product-title h2::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);  /* căn giữa theo chiều ngang */
+    width: 80px;
+    height: 3px;
+    background: #e5c158;
+    border-radius: 2px;
+}
+
 .featured-projects {
     padding: 30px 20px;
     background-color: #f9f9f9;
@@ -572,7 +638,7 @@ onMounted(() => {
 .section-title {
     text-align: center;
     font-size: 32px;
-    color: #333;
+    color: #e5c158;
     margin-bottom: 10px;
     font-weight: 700;
 }
@@ -683,13 +749,7 @@ onMounted(() => {
   background-color: #ffffff; 
 }
 
-.Housing_news .title {
-  text-align: center;
-  font-size: 32px;
-  color: #333;
-  margin-bottom: 40px;
-  text-transform: uppercase;
-}
+
 
 /* Bố cục lưới 2 cột */
 .news-layout {
@@ -882,6 +942,8 @@ onMounted(() => {
 
 /* giới thiệu */
 
+
+
 .introduction {
   margin-top:40px;
   min-height: 500px;
@@ -896,6 +958,7 @@ onMounted(() => {
   text-align: center;
   padding-top: 20px;
   padding-bottom: 40px;
+  color: #FFF176;
 }
 
 .sub_introduction {
@@ -929,4 +992,34 @@ onMounted(() => {
   line-height: 1.5;
 }
 
+
+.favorite-heart-btn {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: rgba(15, 23, 42, 0.6);
+  border: none;
+  color: #ffffff;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  backdrop-filter: blur(4px);
+  z-index: 5;
+}
+
+.favorite-heart-btn:hover {
+  background: rgba(15, 23, 42, 0.85);
+  transform: scale(1.1);
+}
+
+.favorite-heart-btn.favorited {
+  color: #ef4444;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 4px 10px rgba(239, 68, 68, 0.25);
+}
 </style>

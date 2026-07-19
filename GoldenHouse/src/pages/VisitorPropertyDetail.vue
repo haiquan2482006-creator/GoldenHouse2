@@ -7,7 +7,11 @@
         </button>
         <span class="property-code">Mã tin: #{{ propertyId.substring(propertyId.length - 6).toUpperCase() }}</span>
       </div>
-      <div class="header-right">
+      <div class="header-right" style="display: flex; align-items: center; gap: 15px;">
+        <button class="btn-favorite-detail" :class="{ favorited: isPropertyFavorited(property._id) }" @click="toggleFavoriteProperty(property)">
+          <i class="fa-solid fa-heart"></i>
+          <span>{{ isPropertyFavorited(property._id) ? 'Đã yêu thích' : 'Lưu yêu thích' }}</span>
+        </button>
         <span class="status-badge" :class="property?.status === 'Chờ phê duyệt' ? 'warning' : 'success'">
           {{ property?.status || 'Chờ phê duyệt' }}
         </span>
@@ -183,7 +187,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
 import axios from 'axios';
 
 const props = defineProps({
@@ -198,6 +202,44 @@ const activeImageIndex = ref(0);
 // Lấy user đăng nhập để prefill nếu có
 const storedUser = localStorage.getItem('user');
 const loggedInUser = storedUser ? JSON.parse(storedUser) : null;
+
+// Favorite handling
+const favorites = ref([]);
+
+const loadFavorites = () => {
+  const saved = localStorage.getItem('favorites');
+  favorites.value = saved ? JSON.parse(saved) : [];
+};
+
+const isPropertyFavorited = (id) => {
+  return favorites.value.some(fav => fav._id === id);
+};
+
+const toggleFavoriteProperty = (item) => {
+  const storedUser = localStorage.getItem('user');
+  if (!storedUser) {
+    alert("Vui lòng đăng nhập để sử dụng chức năng yêu thích!");
+    window.location.href = '/login';
+    return;
+  }
+  const isFav = isPropertyFavorited(item._id);
+  if (isFav) {
+    favorites.value = favorites.value.filter(fav => fav._id !== item._id);
+  } else {
+    favorites.value.push(item);
+  }
+  localStorage.setItem('favorites', JSON.stringify(favorites.value));
+  window.dispatchEvent(new CustomEvent('favorites-updated', { detail: { id: item._id, isFavorited: !isFav } }));
+};
+
+onMounted(() => {
+  loadFavorites();
+  window.addEventListener('favorites-updated', loadFavorites);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('favorites-updated', loadFavorites);
+});
 
 const interestForm = ref({
   name: loggedInUser?.name || '',
@@ -654,5 +696,37 @@ const submitInterest = async () => {
 }
 .btn-submit-interest:hover {
   background-color: #dc2626;
+}
+
+.btn-favorite-detail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background-color: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #64748b;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-favorite-detail:hover {
+  background-color: #e2e8f0;
+  color: #334155;
+  border-color: #94a3b8;
+}
+
+.btn-favorite-detail.favorited {
+  background-color: #fff1f2;
+  border-color: #fca5a5;
+  color: #ef4444;
+}
+
+.btn-favorite-detail.favorited:hover {
+  background-color: #ffe4e6;
+  color: #dc2626;
 }
 </style>
