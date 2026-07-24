@@ -4,7 +4,7 @@ import HomeView from '../pages/HomeView.vue';
 const routes = [
   { path: '/', component: HomeView },
   { path: '/login', component: () => import('../pages/Login.vue') }, // Trang đăng nhập sau này
-  { path: '/register', component: () => import('../pages/Register.vue') }, // Trang đăng ký sau này
+  { path: '/register', component: () => import('../pages/register.vue') }, // Trang đăng ký sau này
   { path: '/post-property', component: () => import('../pages/PostProperty.vue'), meta: { requiresAuth: true } },
   { path: '/UserDashboard', component: () => import('../pages/UserDashboard.vue'), meta: { requiresAuth: true } },
   { path: '/AdminDashboard', component: () => import('../pages/AdminDashboard.vue'), meta: { requiresAuth: true } },
