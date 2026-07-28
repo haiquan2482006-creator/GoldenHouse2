@@ -15,9 +15,9 @@ const goToDetail = (id) => {
 
 onMounted(() => {
   AOS.init({
-    duration: 1000, // Độ dài hiệu ứng (1 giây)
-    once: true,     // Hiệu ứng chỉ chạy một lần khi cuộn xuống
-    offset: 100     // Khoảng cách từ mép màn hình đến vật thể trước khi chạy animation
+    duration: 1000, 
+    once: true,     
+    offset: 100     
   });
 });
 
@@ -37,7 +37,6 @@ const loading = ref(true);
 
 onMounted(async () => {
   try {
-    // Gọi API lấy danh sách nhà từ Backend cổng 5000
     const response = await axios.get('http://localhost:5000/api/properties');
     properties.value = response.data.filter(item => item.status === 'Đang Mở Bán' && item.transaction_type !== 'rent' && item.transaction_type !== 'Cho Thuê');
 
@@ -50,10 +49,8 @@ onMounted(async () => {
   }
 });
 
-// 1. Khai báo chỉ số ảnh hiện tại (bắt đầu từ 0)
 const currentIndex = ref(0)
 
-// 2. Danh sách các ảnh trong banner
 const images = [
   { 
     src: new URL('../assets/img/goldenhous .png', import.meta.url).href, 
@@ -69,47 +66,36 @@ const images = [
   },
 ]
 
-// 3. Hàm chuyển đến ảnh tiếp theo
 const nextSlide = () => {
   currentIndex.value = (currentIndex.value + 1) % images.length
 }
 
-// 4. Hàm quay lại ảnh trước đó
 const prevSlide = () => {
   currentIndex.value = (currentIndex.value - 1 + images.length) % images.length
 }
 
-// 5. Thiết lập tự động chuyển ảnh sau mỗi 4 giây
 let timer = null
 onMounted(() => {
-  timer = setInterval(nextSlide, 4000)
+  timer = setInterval(nextSlide, 5000) // Tăng thời gian lên 5s để mượt hơn
 })
 
-// Dọn dẹp bộ nhớ khi chuyển trang để tránh lỗi hiệu năng
 onUnmounted(() => {
   if (timer) clearInterval(timer)
 })
 
-// Hàm định dạng giá tiền (Ví dụ: 700000000 -> 700.000.000 ₫)
 const formatPrice = (value) => {
   if (!value || isNaN(value)) return 'Liên hệ';
   
   const numValue = Number(value);
   
-  // Trường hợp từ 1 tỷ trở lên
   if (numValue >= 1000000000) {
     const ty = numValue / 1000000000;
-    // Nếu là số nguyên thì không hiện .0, nếu lẻ thì hiện tối đa 2 chữ số thập phân
     return (ty % 1 === 0 ? ty : ty.toFixed(2).replace(/\.?0+$/, "")) + " tỷ";
   } 
-  
-  // Trường hợp từ 1 triệu trở lên
   else if (numValue >= 1000000) {
     const trieu = numValue / 1000000;
     return (trieu % 1 === 0 ? trieu : trieu.toFixed(2).replace(/\.?0+$/, "")) + " triệu";
   } 
-  
-  // Trường hợp nhỏ hơn 1 triệu (ví dụ phí dịch vụ hoặc giá đất nhỏ)
   else {
     return new Intl.NumberFormat('vi-VN').format(numValue) + " đ";
   }
@@ -118,30 +104,25 @@ const formatPrice = (value) => {
 const getImageUrl = (item) => {
   if (item.images && item.images.length > 0) {
     const imagePath = item.images[0];
-    // Nếu path bắt đầu bằng uploads, nối thêm địa chỉ server
     return `http://localhost:5000/${imagePath}`;
   }
-  return 'https://via.placeholder.com/300x200'; // Ảnh thay thế nếu lỗi
+  return 'https://via.placeholder.com/300x200'; 
 };
 
-// Tìm kiếm
 const searchPriceRange = ref('');
 const searchAddress = ref('');
 const filteredProperties = ref([]);
 
 const handleSearch = () => {
   const searchVal = removeAccents(searchAddress.value);
-  const keywords = searchVal.split(' ').filter(k => k !== ''); // Tách từng từ
+  const keywords = searchVal.split(' ').filter(k => k !== ''); 
   filteredProperties.value = properties.value.filter(item => {
-    // Lọc theo địa chỉ & tiêu đề (Thông minh: không dấu + chứa các từ khóa)
     const addressVal = removeAccents(item.address || '');
     const titleVal = removeAccents(item.title || '');
-    // Chỉ cần địa chỉ hoặc tiêu đề chứa TẤT CẢ các từ trong ô tìm kiếm là khớp
     const matchesAddress = !searchAddress.value || keywords.every(kw => 
       addressVal.includes(kw) || titleVal.includes(kw)
     );
     
-    // Lọc theo khoảng giá
     let matchesPrice = true;
     const priceVal = Number(item.price);
     if (searchPriceRange.value === 'under_1b') {
@@ -161,13 +142,12 @@ const handleSearch = () => {
   currentPage.value = 1;
 };
 
-// Cập nhật filteredProperties khi dữ liệu tải xong
 onMounted(async () => {
   try {
     const response = await axios.get('http://localhost:5000/api/properties');
     const activeProps = response.data.filter(item => item.status === 'Đang Mở Bán' && item.transaction_type !== 'rent' && item.transaction_type !== 'Cho Thuê');
     properties.value = activeProps;
-    filteredProperties.value = activeProps; // Gán ban đầu
+    filteredProperties.value = activeProps; 
   } catch (error) {
     console.error("Lỗi lấy dữ liệu:", error);
   } finally {
@@ -175,50 +155,40 @@ onMounted(async () => {
   }
 });
 
-// Hàm để đưa mọi thứ về trạng thái ban đầu
 const resetSearch = () => {
-  searchPriceRange.value = '';     // Xóa khoảng giá đã chọn
-  searchAddress.value = '';  // Xóa nội dung ô tìm kiếm địa chỉ
-  currentPage.value = 1;     // Đưa về trang đầu tiên
+  searchPriceRange.value = '';     
+  searchAddress.value = '';  
+  currentPage.value = 1;     
   filteredProperties.value = properties.value;
 };
 
-//phân trang 
-const currentPage = ref(1); // Trang hiện tại
-const itemsPerPage = 12;     // Số sản phẩm trên 1 trang
+const currentPage = ref(1); 
+const itemsPerPage = 12;    
 
-// Tính tổng số trang
 const totalPages = computed(() => {
   return Math.ceil(filteredProperties.value.length / itemsPerPage);
 });
 
-// Lấy ra các sản phẩm chỉ dành riêng cho trang hiện tại
 const paginatedProperties = computed(() => {
   const start = (currentPage.value - 1) * itemsPerPage;
   const end = start + itemsPerPage;
   return filteredProperties.value.slice(start, end);
 });
 
-// Hàm chuyển trang
 const goToPage = (page) => {
   if (page >= 1 && page <= totalPages.value) {
     currentPage.value = page;
   }
 };
 
-// --- LOGIC LẤY TIN TỨC THỰC TẾ ---
 const newsList = ref([]);
 const newsLoading = ref(true);
 
-  // Hàm bóc tách link ảnh từ đống HTML lộn xộn của VnExpress
-  const extractImageUrl = (htmlString) => {
-    // 1. Nếu bài báo không có mô tả (trống rỗng), trả về ảnh mặc định ngay
-    if (!htmlString) return 'https://placehold.co/200x140?text=No+Image'; 
-  
-    // 2. Nếu có, tiến hành bóc tách ảnh
-    const match = htmlString.match(/src="([^"]+)"/);
-    return match ? match[1] : 'https://placehold.co/200x140?text=News'; 
-  };
+const extractImageUrl = (htmlString) => {
+  if (!htmlString) return 'https://placehold.co/200x140?text=No+Image'; 
+  const match = htmlString.match(/src="([^"]+)"/);
+  return match ? match[1] : 'https://placehold.co/200x140?text=News'; 
+};
 
 const fetchNews = async () => {
   try {
@@ -233,7 +203,6 @@ const fetchNews = async () => {
   }
 };
 
-// Favorite handling
 const favorites = ref([]);
 
 const loadFavorites = () => {
@@ -262,7 +231,6 @@ const toggleFavoriteProperty = (item) => {
   window.dispatchEvent(new CustomEvent('favorites-updated', { detail: { id: item._id, isFavorited: !isFav } }));
 };
 
-// Gọi hàm lấy tin tức khi trang web vừa load
 onMounted(() => {
   fetchNews();
   loadFavorites();
@@ -274,217 +242,245 @@ onUnmounted(() => {
 });
 </script>
 
-
-
 <template>
   <div class="main">
     <Navbar/>
-<!-- ảnh chuyển động  -->
+    
+    <!-- Hero Slider -->
     <main class="hero-section">
       <div class="slider-container">
         <div class="slides-wrapper" :style="{ transform: `translateX(-${currentIndex * 100}%)` }">
           <div v-for="(img, index) in images" :key="index" class="slide">
+              <div class="overlay"></div> <!-- Thêm overlay tối nhẹ để hình ảnh sang hơn -->
               <img :src="img.src" :alt="img.alt" />
           </div>
         </div>
 
-        <button class="nav-btn prev" @click="prevSlide">❮</button>
-        <button class="nav-btn next" @click="nextSlide">❯</button>
-
-        <div class="search-overlay">
-        </div>
+        <button class="nav-btn prev" @click="prevSlide"><i class="fa-solid fa-chevron-left"></i></button>
+        <button class="nav-btn next" @click="nextSlide"><i class="fa-solid fa-chevron-right"></i></button>
       </div>
     </main>
 
-<!-- tìm kếm  -->
-
+    <!-- Thanh tìm kiếm thiết kế nằm dưới Slider -->
     <section class="search-section">
-      <div class="container search-box">
-        <form @submit.prevent="handleSearch"   class="search-form">
-           <select class="search-input" v-model="searchPriceRange">
-              <option value="" disabled selected>Chọn mức giá</option>
-              <option value="all">Tất cả mức giá</option>
-              <option value="under_1b">Dưới 1 tỷ</option>
-              <option value="1b_3b">1 đến 3 tỷ</option>
-              <option value="3b_5b">3 đến 5 tỷ</option>
-              <option value="5b_10b">5 đến 10 tỷ</option>
-              <option value="above_10b">Trên 10 tỷ</option>
-           </select>
+      <div class="container">
+        <div class="search-box" data-aos="fade-up" data-aos-delay="100">
+          <form @submit.prevent="handleSearch" class="search-form">
+             <select class="search-input custom-select" v-model="searchPriceRange">
+                <option value="" disabled selected>Chọn mức giá</option>
+                <option value="all">Tất cả mức giá</option>
+                <option value="under_1b">Dưới 1 tỷ</option>
+                <option value="1b_3b">1 đến 3 tỷ</option>
+                <option value="3b_5b">3 đến 5 tỷ</option>
+                <option value="5b_10b">5 đến 10 tỷ</option>
+                <option value="above_10b">Trên 10 tỷ</option>
+             </select>
 
-           <input type="text" class="search-input" placeholder="Nhập địa chỉ muốn tìm" v-model="searchAddress">
-           
-           <button type="submit" class="btn-search"><b>Tìm kiếm nhanh</b></button>
+             <div class="search-input-wrapper">
+               <i class="fa-solid fa-location-dot search-icon"></i>
+               <input type="text" class="search-input" placeholder="Nhập địa chỉ, khu vực..." v-model="searchAddress">
+             </div>
+             
+             <button type="submit" class="btn-search">
+                <i class="fa-solid fa-magnifying-glass"></i> Tìm kiếm
+             </button>
 
-            <button class="btn-reset" @click="resetSearch" title="Làm mới tìm kiếm">
-              <i class="ti-reload"></i> Trở về
-            </button>
-        </form>
+              <button type="button" class="btn-reset" @click="resetSearch" title="Làm mới tìm kiếm">
+                <i class="fa-solid fa-rotate-right"></i> Làm mới
+              </button>
+          </form>
+        </div>
       </div>
     </section>
-    <section class="featured-projects"></section>
 
-<!-- phần sản phẩm  -->
+    <!-- Bất động sản nổi bật -->
     <section class="featured-projects">
         <div class="container">
-            <div class="product-title">
+            <div class="product-title" data-aos="fade-up">
               <h2 class="section-title">DỰ ÁN NỔI BẬT</h2>
             </div>
+            <p class="section-subtitle" data-aos="fade-up" data-aos-delay="100">Khám phá các bất động sản đẳng cấp nhất vừa được cập nhật</p>
 
-            <p class="section-subtitle">Danh sách các bất động sản mới nhất vừa được cập nhật</p>
-
-            <div v-if="loading" class="loading-text">Đang tải dữ liệu...</div>
-
-                    <div v-if="filteredProperties.length > 0" class="project-grid" data-aos="fade-up" data-aos-delay="200">
-                <div v-for="item in paginatedProperties" :key="item._id" class="project-card" >
-                    <div class="card-image">
-                        <img :src="item.images && item.images.length > 0 ? `http://localhost:5000/${item.images[0]}` : 'https://placehold.co/300x200?text=No+Image'" alt="Hình ảnh dự án">
-                        <span v-if="item.isVip" class="badge-vip">VIP</span>
-                        <button class="favorite-heart-btn" :class="{ favorited: isPropertyFavorited(item._id) }" @click.stop="toggleFavoriteProperty(item)" title="Yêu thích">
-                            <i class="fa-solid fa-heart"></i>
-                        </button>
-                    </div>
-            
-                    <div class="card-content">
-                        <h3 class="card-title">{{ item.title }}</h3>
-                        <div class="card-info">
-                            <span>📍 {{ item.address }}</span>
-                            <span>📐 {{ item.area }}</span>
-                        </div>
-                        <div class="card-footer">
-                            <span class="price">{{ formatPrice(item.price) }}</span>
-                            <button class="btn-detail" @click="goToDetail(item._id)">Chi tiết</button>
-                        </div>
-                    </div>
-                </div>
+            <div v-if="loading" class="loading-wrapper">
+              <div class="loader"></div>
+              <p>Đang tải dữ liệu...</p>
             </div>
 
-            <div v-else class="no-results-container">
-                <div class="no-results-content">
-                    <i class="ti-search"></i>
-                    <h3>Rất tiếc, không tìm thấy dự án nào!</h3>
-                    <p>Vui lòng thử lại với từ khóa khác hoặc bấm nút <b>"Trở về"</b> để xem tất cả dự án.</p>
-                </div>
+            <div v-else>
+              <div v-if="filteredProperties.length > 0" class="project-grid">
+                  <div v-for="(item, index) in paginatedProperties" :key="item._id" class="project-card" data-aos="fade-up" :data-aos-delay="100 + (index * 50)">
+                      <div class="card-image">
+                          <img :src="item.images && item.images.length > 0 ? `http://localhost:5000/${item.images[0]}` : 'https://placehold.co/300x200?text=No+Image'" alt="Hình ảnh dự án">
+                          <span v-if="item.isVip" class="badge-vip"><i class="fa-solid fa-crown"></i> VIP</span>
+                          <button class="favorite-heart-btn" :class="{ favorited: isPropertyFavorited(item._id) }" @click.stop="toggleFavoriteProperty(item)" title="Yêu thích">
+                              <i class="fa-solid fa-heart"></i>
+                          </button>
+                      </div>
+              
+                      <div class="card-content">
+                          <h3 class="card-title" :title="item.title">{{ item.title }}</h3>
+                          <div class="card-info">
+                              <span class="info-item" :title="item.address"><i class="fa-solid fa-location-dot"></i> {{ item.address }}</span>
+                              <span class="info-item"><i class="fa-solid fa-vector-square"></i> {{ item.area }}</span>
+                          </div>
+                          <div class="card-footer">
+                              <span class="price">{{ formatPrice(item.price) }}</span>
+                              <button class="btn-detail" @click="goToDetail(item._id)">Chi tiết <i class="fa-solid fa-arrow-right"></i></button>
+                          </div>
+                      </div>
+                  </div>
+              </div>
+
+              <div v-else class="no-results-container" data-aos="fade-in">
+                  <div class="no-results-content">
+                      <div class="icon-circle"><i class="fa-solid fa-magnifying-glass"></i></div>
+                      <h3>Không tìm thấy dự án phù hợp</h3>
+                      <p>Vui lòng thử lại với từ khóa khác hoặc bấm nút <b>"Làm mới"</b> để xem tất cả dự án.</p>
+                  </div>
+              </div>
             </div>
-            <!-- phân trang -->
-             <div class="pagination" v-if="totalPages > 1">
-                <button 
-                  class="page-btn" 
-                  :disabled="currentPage === 1" 
-                  @click="goToPage(currentPage - 1)">
-                  &laquo; Trước
+
+            <!-- Phân trang -->
+             <div class="pagination" v-if="totalPages > 1 && !loading">
+                <button class="page-btn nav-page" :disabled="currentPage === 1" @click="goToPage(currentPage - 1)">
+                  <i class="fa-solid fa-chevron-left"></i>
                 </button>
                 
-                <button 
-                  v-for="page in totalPages" 
-                  :key="page" 
-                  class="page-btn" 
-                  :class="{ active: currentPage === page }" 
-                  @click="goToPage(page)">
+                <button v-for="page in totalPages" :key="page" class="page-btn" :class="{ active: currentPage === page }" @click="goToPage(page)">
                   {{ page }}
                 </button>
                 
-                <button 
-                  class="page-btn" 
-                  :disabled="currentPage === totalPages" 
-                  @click="goToPage(currentPage + 1)">
-                  Sau &raquo;
+                <button class="page-btn nav-page" :disabled="currentPage === totalPages" @click="goToPage(currentPage + 1)">
+                  <i class="fa-solid fa-chevron-right"></i>
                 </button>
             </div>
         </div>
     </section>
-    <!-- tin tức  -->
+
+    <!-- Tin tức -->
      <section class="Housing_news">
-      <div class="product-title">
-        <h2 class="section-title">Tin Tức Thị Trường</h2>
-      </div>
+      <div class="container">
+        <div class="product-title" data-aos="fade-up">
+          <h2 class="section-title">TIN TỨC THỊ TRƯỜNG</h2>
+        </div>
+        <p class="section-subtitle" data-aos="fade-up" data-aos-delay="100">Cập nhật thông tin nhanh nhất về bất động sản</p>
 
-      <div v-if="newsLoading" style="text-align: center; padding: 20px;">
-        Đang tải tin tức mới nhất...
-      </div>
+        <div v-if="newsLoading" class="loading-wrapper">
+           <div class="loader"></div>
+        </div>
 
-      <div v-else class="news-layout">
-        <div v-for="(news, index) in newsList" :key="index" class="News-content" data-aos="fade-up">
-          
-          <div class="left-news-img-container">
-            <img :src="extractImageUrl(news.description)" alt="Tin tức">
-          </div>
-          
-          <div class="news-text-box">
-            <p>
-              <b>
+        <div v-else class="news-layout">
+          <div v-for="(news, index) in newsList" :key="index" class="News-content" data-aos="fade-up" :data-aos-delay="100 + (index * 100)">
+            
+            <div class="left-news-img-container">
+              <img :src="extractImageUrl(news.description)" alt="Tin tức">
+            </div>
+            
+            <div class="news-text-box">
                 <a :href="news.link" target="_blank" class="news-external-link">
                   {{ news.title }}
                 </a>
-              </b>
-            </p>
-            <span class="news-time">📅 {{ new Date(news.pubDate).toLocaleDateString('vi-VN') }}</span>
-          </div>
+              <span class="news-time"><i class="fa-regular fa-calendar"></i> {{ new Date(news.pubDate).toLocaleDateString('vi-VN') }}</span>
+            </div>
 
+          </div>
         </div>
       </div>
      </section>
-<!-- giới thiệu  -->
+
+    <!-- Giới thiệu -->
      <section class="introduction">
-      <h2 data-aos="fade-down">Vì Sao Bạn Nên Chọn <samp><b>Golen House?</b></samp></h2>
-      <div class="sub_introduction">
-          <div class="Introduction_content" data-aos="fade-right" data-aos-delay="100">
-            <img src="https://cdn-icons-png.flaticon.com/512/1828/1828640.png" alt="">
-            <div class="text_box">
-              <p><b>Chất lượng tốt </b></p>
-              <p>giao diện website dễ dùng , dễ tiếp cận </p>
+      <div class="container">
+        <div class="intro-header" data-aos="fade-down">
+          <h2>Vì Sao Bạn Nên Chọn <span>Golden House?</span></h2>
+        </div>
+        
+        <div class="sub_introduction">
+            <div class="Introduction_content" data-aos="fade-up" data-aos-delay="100">
+              <div class="icon-wrapper">
+                <img src="https://cdn-icons-png.flaticon.com/512/1828/1828640.png" alt="Chất lượng">
+              </div>
+              <div class="text_box">
+                <h4>Trải Nghiệm Tối Ưu</h4>
+                <p>Giao diện thân thiện, hiện đại giúp khách hàng dễ dàng tiếp cận mọi dịch vụ bất động sản.</p>
+              </div>
             </div>
-          </div>
 
-          <div class="Introduction_content" data-aos="fade-left" data-aos-delay="200">
-            <img src="https://cdn-icons-png.flaticon.com/512/751/751463.png" style="filter: brightness(0) invert(1);" alt="">
-            <div class="text_box">
-                <p><b>Tìm Kiếm Thông Minh , dễ dàng </b></p>
-                <p>NGười dùng có thể dễ dàng tìm kiếm các ngôi nhà (bất động sản ) mà mình mong muốn 1 cách đơn giản bằng việc nhập thông tin nơi mà mình muốn mua </p>
+            <div class="Introduction_content" data-aos="fade-up" data-aos-delay="200">
+              <div class="icon-wrapper">
+                <img src="https://cdn-icons-png.flaticon.com/512/751/751463.png" style="filter: brightness(0) invert(1);" alt="Tìm kiếm">
               </div>
-          </div>
+              <div class="text_box">
+                  <h4>Tìm Kiếm Thông Minh</h4>
+                  <p>Dễ dàng lọc và tìm kiếm chính xác các dự án bất động sản mong muốn với công cụ phân tích sâu.</p>
+                </div>
+            </div>
 
-          <div class="Introduction_content" data-aos="fade-right" data-aos-delay="300">
-            <img src="https://cdn-icons-png.flaticon.com/512/1077/1077063.png" style="filter: brightness(0) invert(1);" alt="">
-            <div class="text_box">
-                <p><b>Dễ Dàng Liên Kết  Với Chủ Đầu Tư , Người Bán </b></p>
-                <p>Trang web cho phép người dùng đễ dàng liên hệ với bên bán hoặc chủ đầu tư của dự án mà mình quan tâm </p>
+            <div class="Introduction_content" data-aos="fade-up" data-aos-delay="300">
+              <div class="icon-wrapper">
+                <img src="https://cdn-icons-png.flaticon.com/512/1077/1077063.png" style="filter: brightness(0) invert(1);" alt="Liên kết">
               </div>
-          </div>
+              <div class="text_box">
+                  <h4>Kết Nối Trực Tiếp</h4>
+                  <p>Tương tác và nhận tư vấn nhanh chóng từ chủ đầu tư, đại lý phân phối không qua trung gian.</p>
+                </div>
+            </div>
 
-          <div class="Introduction_content" data-aos="fade-left" data-aos-delay="400">
-            <img src="https://cdn-icons-png.flaticon.com/512/2784/2784459.png" alt="">
-            <div class="text_box">
-                <p><b>Tiết Kiệm Thời Gian Và Chi Phí </b></p>
-                <p>NGười dùng có thể tiết kiệm thời gian khi chọn lựa các dự án không cần phải đi lại nhiều nơi , chỉ cần ưng ý và liên hệ trực tiếp với chủ đầu tư và đến xem trực tiếp </p>
+            <div class="Introduction_content" data-aos="fade-up" data-aos-delay="400">
+              <div class="icon-wrapper">
+                <img src="https://cdn-icons-png.flaticon.com/512/2784/2784459.png" alt="Tiết kiệm">
               </div>
-          </div>
+              <div class="text_box">
+                  <h4>Tiết Kiệm Thời Gian</h4>
+                  <p>Tham quan dự án trực tuyến và đánh giá khách quan giúp bạn đưa ra quyết định tối ưu ngân sách.</p>
+                </div>
+            </div>
+        </div>
       </div>
      </section>
+
      <navbarfooter/>
   </div>
 </template>
 
-
 <style scoped>
-/* phần ảnh chuyển động  */
+/* Biến màu sắc toàn cục */
+* {
+  --primary-gold: #e5c158;
+  --dark-text: #2F2F2F;
+  --light-bg: #f8f9fa;
+  --danger-red: #ef4444;
+  --hover-gold: #d4af37;
+}
+
+/* ================= HERO SLIDER ================= */
 .slider-container {
   position: relative;
   width: 100%;
-  height: 600px; 
+  height: 65vh; 
+  min-height: 500px;
   overflow: hidden; 
-  margin-top: 80px;
+  margin-top: 70px;
 }
 
 .slides-wrapper {
   display: flex;
   width: 100%;
   height: 100%;
-  transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1); 
+  transition: transform 0.8s cubic-bezier(0.65, 0, 0.35, 1); 
 }
 
 .slide {
   min-width: 100%;
   height: 100%;
+  position: relative;
+}
+
+.slide .overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(to bottom, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.4) 100%);
+  z-index: 1;
 }
 
 .slide img {
@@ -497,319 +493,527 @@ onUnmounted(() => {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  background: rgba(255,255,255,0.7);
-  border: none;
-  width: 40px;
-  height: 40px;
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(8px);
+  color: white;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  width: 45px;
+  height: 45px;
   border-radius: 50%;
   cursor: pointer;
   z-index: 10;
-  
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  transition: all 0.3s ease;
 }
-.next { right: 20px; }
-.prev { left: 20px; }
 
-/* thanh tìm kiếm  */
+.nav-btn:hover {
+  background: var(--primary-gold);
+  border-color: var(--primary-gold);
+  transform: translateY(-50%) scale(1.1);
+}
 
+.next { right: 30px; }
+.prev { left: 30px; }
+
+
+/* ================= SEARCH SECTION (ĐÃ ĐƯỢC CHỈNH SỬA) ================= */
 .search-section {
-  background-color: #415461;
-  padding: 40px 0;
-  display:flex;
-  justify-content:center;
+  position: relative;
+  z-index: 20;
+  margin-top: 40px; /* Đẩy xuống dưới slider */
+  margin-bottom: 10px; /* Tạo khoảng cách với phần bên dưới */
+  display: flex;
+  justify-content: center;
 }
 
 .search-box {
-  background: #d5e7f7;
-  padding:20px;
-  border-radius: 10px;
+  background: #ffffff;
+  padding: 15px 20px;
+  border-radius: 12px;
   width: 100%;
   max-width: 1000px;
+  margin: 0 auto;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+  /* Chỉnh viền ngoài cùng của box đậm hơn một chút */
+  border: 1px solid #cbd5e1; 
 }
 
 .search-form {
   display: flex;
-  gap:15px;
+  gap: 15px;
   align-items: center;
-  margin-left:200px;
+  width: 100%;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.custom-select {
+  flex: 1;
+  min-width: 180px;
+  cursor: pointer;
+}
+
+.search-input-wrapper {
+  position: relative;
+  flex: 2; 
+  min-width: 250px;
+}
+
+.search-icon {
+  position: absolute;
+  left: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #888;
 }
 
 .search-form .search-input {
-  width: 250px;
-  height: 30px;
-  border: #f0f0f0 0px solid;
-  border-radius: 40px;
-  padding-left: 10px;
+  width: 100%;
+  height: 48px;
+  /* Viền các ô nhập liệu được làm đậm hơn (từ #e2e8f0 sang #94a3b8) */
+  border: 1px solid #94a3b8; 
+  border-radius: 8px;
+  padding: 0 15px;
+  font-size: 15px;
+  transition: all 0.3s ease;
+  background: #f8fafc;
+  color: #334155;
+}
+
+.search-input-wrapper .search-input {
+  padding-left: 40px;
 }
 
 .search-form .search-input:hover {
-  background-color: #e1e1e1;
-  transition: 0.3s;
+  background-color: #fff;
+  /* Đổi màu viền đậm hơn khi rê chuột vào */
+  border-color: #64748b; 
 }
 
-.search-form .btn-search {
-  padding: 3px 20px;
-  border-radius:5px;
-  background-color: rgb(255, 204, 0);
-}
-
-.search-form .btn-search:hover {
-  background-color: #72fd0f;
-  transition: 0.3s;
-}
-
-.search-input:focus{
-  border:2px solid #e50914;
-  box-shadow: 0 0 10px #e50914;
+.search-input:focus {
+  background: #fff;
+  border: 1px solid var(--primary-gold);
+  box-shadow: 0 0 0 3px rgba(229, 193, 88, 0.2);
   outline: none;
 }
 
-.btn-reset {
-  height: 45px;
-  padding: 0 20px;
-  background-color: #f4f4f4; /* Màu xám nhẹ */
-  border: 1px solid #ccc;
+.btn-search, .btn-reset {
+  flex-shrink: 0;
+}
+
+.btn-search {
+  height: 48px;
+  padding: 0 25px;
   border-radius: 8px;
-  cursor: pointer;
+  background-color: var(--primary-gold);
+  color: #fff;
   font-weight: 600;
-  color: #333;
+  font-size: 15px;
+  border: none;
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 8px;
   transition: all 0.3s ease;
-  white-space: nowrap; /* Không cho chữ nhảy xuống dòng */
 }
 
-.btn-reset i {
-  font-size: 14px;
+.btn-search:hover {
+  background-color: var(--hover-gold);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(229, 193, 88, 0.4);
+}
+
+.btn-reset {
+  height: 48px;
+  padding: 0 20px;
+  background-color: #f1f5f9;
+  /* Chỉnh viền nút làm mới đậm tương đương các ô nhập */
+  border: 1px solid #94a3b8; 
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 500;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.3s ease;
 }
 
 .btn-reset:hover {
-  background-color: #e0e0e0;
-  border-color: #999;
-  color: #000;
-}
-
-/* Tùy chỉnh lại search-form-live để nút không bị dính vào input */
-.search-form-live {
-  display: flex;
-  gap: 15px;
-  justify-content: center;
-  align-items: center;
+  background-color: #e2e8f0;
+  color: #0f172a;
 }
 
 
-
-/*phần sản phâm */
+/* ================= CHUNG CHO SECTION ================= */
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 15px;
+}
 
 .product-title {
-    position: relative;
-    display: inline-block;
-    text-align: center;
-    width: 100%;
-    padding-bottom: 12px; 
-}
-
-.product-title h2 {
-  font-size: 35px;
-}
-
-.product-title h2::after {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    left: 50%;
-    transform: translateX(-50%);  /* căn giữa theo chiều ngang */
-    width: 80px;
-    height: 3px;
-    background: #e5c158;
-    border-radius: 2px;
-}
-
-.featured-projects {
-    padding: 30px 20px;
-    background-color: #f9f9f9;
-}
-
-.container {
-    max-width: 1200px;
-    margin: 0 auto;
+  text-align: center;
+  margin-bottom: 10px;
+  padding-top: 50px;
 }
 
 .section-title {
-    text-align: center;
-    font-size: 32px;
-    color: #e5c158;
-    margin-bottom: 10px;
-    font-weight: 700;
+  font-size: 32px;
+  color: var(--dark-text);
+  font-weight: 800;
+  position: relative;
+  display: inline-block;
+}
+
+.section-title::after {
+  content: '';
+  position: absolute;
+  bottom: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60px;
+  height: 4px;
+  background: var(--primary-gold);
+  border-radius: 2px;
 }
 
 .section-subtitle {
-    text-align: center;
-    color: #666;
-    margin-bottom: 40px;
+  text-align: center;
+  color: #64748b;
+  margin-bottom: 40px;
+  font-size: 16px;
+}
+
+
+/* ================= FEATURED PROJECTS (LƯỚI SẢN PHẨM) ================= */
+.featured-projects {
+  background-color: var(--light-bg);
+  padding-bottom: 60px;
 }
 
 .project-grid {
-    display: grid;
-    /* Tự động chia cột: nhỏ nhất 300px, màn hình to thì chia nhiều cột */
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 30px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 30px;
 }
 
 .project-card {
-    background: white;
-    border-radius: 10px;
-    overflow: hidden;
-    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
-    transition: transform 0.3s ease;
+  background: white;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+  transition: all 0.4s ease;
+  border: 1px solid #f1f5f9;
+  display: flex;
+  flex-direction: column;
 }
 
 .project-card:hover {
-    transform: translateY(-5px); /* Hiệu ứng nhấc thẻ lên khi di chuột */
+  transform: translateY(-8px); 
+  box-shadow: 0 15px 30px rgba(0,0,0,0.1);
+  border-color: #e2e8f0;
 }
 
 .card-image {
-    width: 100%;
-    height: 220px;
-    position: relative;
+  width: 100%;
+  height: 220px;
+  position: relative;
+  overflow: hidden;
 }
 
 .card-image img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s ease;
+}
+
+.project-card:hover .card-image img {
+  transform: scale(1.05);
 }
 
 .badge-vip {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    background-color: #ff0000;
-    color: white;
-    padding: 5px 10px;
-    font-size: 12px;
-    font-weight: bold;
-    border-radius: 3px;
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  background-color: #ef4444;
+  color: white;
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: bold;
+  border-radius: 20px;
+  box-shadow: 0 2px 10px rgba(239, 68, 68, 0.4);
+  letter-spacing: 1px;
+}
+
+.favorite-heart-btn {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+  background: rgba(255, 255, 255, 0.8);
+  border: none;
+  color: #94a3b8;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  backdrop-filter: blur(4px);
+  z-index: 5;
+  font-size: 16px;
+}
+
+.favorite-heart-btn:hover {
+  background: #fff;
+  color: var(--danger-red);
+  transform: scale(1.1);
+}
+
+.favorite-heart-btn.favorited {
+  color: var(--danger-red);
+  background: #fff;
+  box-shadow: 0 4px 10px rgba(239, 68, 68, 0.2);
 }
 
 .card-content {
-    padding: 20px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
 }
 
 .card-title {
-    font-size: 18px;
-    font-weight: bold;
-    margin-bottom: 10px;
-    color: #2F2F2F;
-    white-space: nowrap; 
-    overflow: hidden;
-    text-overflow: ellipsis; /* Cắt bớt tiêu đề nếu quá dài */
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  color: var(--dark-text);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .card-info {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 15px;
-    font-size: 14px;
-    color: #666;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+  font-size: 13.5px;
+  color: #64748b;
+  flex: 1;
+}
+
+.info-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap; 
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.info-item i {
+  color: var(--primary-gold);
+  width: 14px;
 }
 
 .card-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-top: 1px solid #eee;
-    padding-top: 15px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px dashed #e2e8f0;
+  padding-top: 15px;
 }
 
 .price {
-    font-size: 18px;
-    font-weight: bold;
-    color: #d32f2f; /* Màu đỏ cho giá */
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--danger-red); 
 }
 
 .btn-detail {
-    background-color: #2F2F2F;
-    color: white;
-    border: none;
-    padding: 8px 15px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 13px;
+  background-color: var(--dark-text);
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.3s ease;
 }
 
 .btn-detail:hover {
-    background-color: #ffcc00;
-    color: black;
+  background-color: var(--primary-gold);
+  color: #fff;
 }
 
-/* bắt đầu tin tức  */
+
+/* ================= NO RESULTS & LOADING ================= */
+.no-results-container {
+  display: flex;
+  justify-content: center;
+  padding: 50px 0;
+}
+
+.no-results-content {
+  text-align: center;
+  background: white;
+  padding: 40px;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+  max-width: 400px;
+}
+
+.icon-circle {
+  width: 80px;
+  height: 80px;
+  background: #f1f5f9;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 20px;
+  font-size: 30px;
+  color: #94a3b8;
+}
+
+.loading-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 0;
+  color: #64748b;
+}
+
+.loader {
+  border: 4px solid #f3f3f3;
+  border-top: 4px solid var(--primary-gold);
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  animation: spin 1s linear infinite;
+  margin-bottom: 15px;
+}
+
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+/* ================= PHÂN TRANG ================= */
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 50px;
+}
+
+.page-btn {
+  min-width: 38px;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid #e2e8f0;
+  background-color: white;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  color: #64748b;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.page-btn:hover:not(:disabled) {
+  border-color: var(--primary-gold);
+  color: var(--primary-gold);
+}
+
+.page-btn.active {
+  background-color: var(--primary-gold);
+  border-color: var(--primary-gold);
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(229, 193, 88, 0.3);
+}
+
+.page-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: #f8fafc;
+}
+
+
+/* ================= TIN TỨC ================= */
 .Housing_news {
-  padding: 50px 20px;
+  padding-bottom: 60px;
   background-color: #ffffff; 
 }
 
-
-
-/* Bố cục lưới 2 cột */
 .news-layout {
   display: grid;
-  grid-template-columns: repeat(2, 1fr); /* Tự động chia 2 cột bằng nhau */
-  gap: 30px;
-  max-width: 1200px;
-  margin: 0 auto;
+  grid-template-columns: repeat(2, 1fr); 
+  gap: 25px;
 }
 
-/* Từng thẻ bài báo */
 .News-content {
   display: flex;
   gap: 20px;
   padding: 15px;
-  border: 1px solid #f0f0f0; /* Khung viền nhẹ nhàng */
-  border-radius: 10px;
+  border: 1px solid #f1f5f9;
+  border-radius: 12px;
   background: #fff;
   transition: all 0.3s ease;
 }
 
 .News-content:hover {
-  box-shadow: 0 8px 20px rgba(0,0,0,0.06);
-  transform: translateY(-5px); /* Hiệu ứng nhấc thẻ lên */
-  border-color: #ffd700; /* Viền sáng lên màu vàng đồng bộ logo */
+  box-shadow: 0 10px 25px rgba(0,0,0,0.06);
+  transform: translateY(-4px); 
+  border-color: #e2e8f0; 
 }
 
-/* Khung ảnh báo */
 .left-news-img-container {
-  width: 180px; /* Kích thước ảnh gọn lại cho vừa 2 cột */
+  width: 160px; 
   height: 120px;
   flex-shrink: 0;
   overflow: hidden;
   border-radius: 8px;
 }
 
-.left-news-img-container img {
+:deep(.left-news-img-container img) {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.4s ease;
+  transition: transform 0.5s ease;
 }
 
-.News-content:hover .left-news-img-container img {
-  transform: scale(1.08); /* Zoom nhẹ ảnh khi trỏ chuột */
+.News-content:hover :deep(.left-news-img-container img) {
+  transform: scale(1.08); 
 }
 
-/* Phần chữ */
 .news-text-box {
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
+  justify-content: center;
   gap: 10px;
 }
 
 .news-external-link {
   text-decoration: none;
-  color: #2F2F2F;
+  color: var(--dark-text);
   font-size: 16px; 
-  line-height: 1.4;
+  font-weight: 600;
+  line-height: 1.5;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   line-clamp: 3;
@@ -819,207 +1023,113 @@ onUnmounted(() => {
 }
 
 .news-external-link:hover {
-  color: #d32f2f;
+  color: var(--primary-gold);
 }
 
 .news-time {
   font-size: 13px;
-  color: #888;
-  margin-top: auto; /* Tự động đẩy ngày tháng xuống sát mép dưới */
-}
-
-/* --- Từng thẻ bài báo (Bên trái) --- */
-.News-content {
+  color: #94a3b8;
   display: flex;
-  gap: 25px;
-  padding: 15px;
-  border-bottom: 1px solid #eee;
-  border-radius: 8px;
-  transition: all 0.3s ease;
+  align-items: center;
+  gap: 6px;
 }
 
-/* Hiệu ứng nổi bật bài báo khi di chuột vào */
-.News-content:hover {
-  background-color: #fcfcfc;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-  transform: translateX(5px); /* Trượt nhẹ sang phải */
-  border-bottom-color: transparent;
-}
-
-/* Khung chứa ảnh tự động từ VnExpress */
-.left-news-img-container {
-  width: 220px;
-  flex-shrink: 0;
-  overflow: hidden;
-  border-radius: 8px;
-}
-
-/* Ép khuôn ảnh từ API cho đều nhau */
-:deep(.left-news-img-container img) {
-  width: 100%;
-  height: 140px;
-  object-fit: cover;
-  display: block;
-  transition: transform 0.4s ease;
-}
-
-/* Phóng to ảnh báo khi trỏ chuột vào bài */
-.News-content:hover :deep(.left-news-img-container img) {
-  transform: scale(1.08); 
-}
-
-/* Ẩn text/link rác đi kèm trong RSS của VnExpress */
+/* Ẩn thẻ br của RSS */
 :deep(.left-news-img-container br),
 :deep(.left-news-img-container a) {
   display: none;
 }
 
-/* --- Phần chữ của bài báo --- */
-.news-text-box {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 12px;
-}
 
-.news-external-link {
-  text-decoration: none;
-  color: #2F2F2F;
-  font-size: 18px;
-  line-height: 1.4;
-  transition: color 0.3s;
-  /* Giới hạn tiêu đề tối đa 3 dòng, dài quá tự ra dấu ... */
-  display: -webkit-box;
-  line-clamp: 3;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.news-external-link:hover {
-  color: #d32f2f; /* Màu đỏ nổi bật giống các trang báo */
-}
-
-.news-time {
-  font-size: 13px;
-  color: #888;
-  font-style: italic;
-}
-
-/* CSS cho phần phân trang */
-.pagination {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 10px;
-  margin-top: 40px;
-}
-
-.page-btn {
-  padding: 8px 15px;
-  border: 1px solid #ccc;
-  background-color: white;
-  border-radius: 5px;
-  cursor: pointer;
-  font-weight: bold;
-  transition: 0.3s;
-}
-
-.page-btn:hover:not(:disabled) {
-  background-color: #f0f0f0;
-}
-
-.page-btn.active {
-  background-color: #ffcc00;
-  border-color: #ffcc00;
-  color: #333;
-}
-
-.page-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* giới thiệu */
-
-
-
+/* ================= GIỚI THIỆU ================= */
 .introduction {
-  margin-top:40px;
-  min-height: 500px;
-  background-image:url(../assets/img/anh_nha_nen.png);
+  padding: 80px 0;
+  background-image: linear-gradient(rgba(15, 23, 42, 0.85), rgba(15, 23, 42, 0.85)), url('../assets/img/anh_nha_nen.png');
   background-size: cover;
-  background-repeat: no-repeat;
+  background-attachment: fixed; /* Tạo hiệu ứng parallax nhẹ */
   background-position: center;
   color: #fff;
 }
 
-.introduction h2 {
+.intro-header h2 {
   text-align: center;
-  padding-top: 20px;
-  padding-bottom: 40px;
-  color: #FFF176;
+  font-size: 32px;
+  margin-bottom: 50px;
+  font-weight: 700;
+}
+
+.intro-header h2 span {
+  color: var(--primary-gold);
 }
 
 .sub_introduction {
-  display:flex;
-  flex-wrap: wrap;
-  justify-content: center; 
-  max-width: 1200px;
-  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
   gap: 30px;
 }
 
 .Introduction_content {
-  display:flex;
-  width: 45%;
-  align-items: flex-start;
-  min-width: 300px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.05);
+  padding: 30px 20px;
+  border-radius: 12px;
+  backdrop-filter: blur(5px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: all 0.3s ease;
 }
 
-.Introduction_content img {
-  width: 50px; 
-  transition: 0.3s;
+.Introduction_content:hover {
+  transform: translateY(-10px);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--primary-gold);
 }
 
-.Introduction_content img:hover {
-  transform: rotate(360deg);
-}
-
-.text_box p {
-  margin: 0;
-  padding-left:20px ;
-  line-height: 1.5;
-}
-
-
-.favorite-heart-btn {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  background: rgba(15, 23, 42, 0.6);
-  border: none;
-  color: #ffffff;
-  width: 34px;
-  height: 34px;
+.icon-wrapper {
+  width: 70px;
+  height: 70px;
+  background: rgba(229, 193, 88, 0.2);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  backdrop-filter: blur(4px);
-  z-index: 5;
+  margin-bottom: 20px;
+  transition: all 0.5s ease;
 }
 
-.favorite-heart-btn:hover {
-  background: rgba(15, 23, 42, 0.85);
-  transform: scale(1.1);
+.Introduction_content:hover .icon-wrapper {
+  background: var(--primary-gold);
+  transform: rotateY(180deg);
 }
 
-.favorite-heart-btn.favorited {
-  color: #ef4444;
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 4px 10px rgba(239, 68, 68, 0.25);
+.Introduction_content img {
+  width: 35px;
+}
+
+.text_box h4 {
+  font-size: 18px;
+  margin-bottom: 10px;
+  color: var(--primary-gold);
+}
+
+.text_box p {
+  margin: 0;
+  line-height: 1.6;
+  font-size: 14px;
+  color: #cbd5e1;
+}
+
+/* ================= RESPONSIVE ================= */
+@media (max-width: 768px) {
+  .search-section { margin-top: 20px; margin-bottom: 20px; } 
+  .search-form { flex-direction: column; }
+  .search-input-wrapper, .custom-select, .btn-search, .btn-reset { 
+    width: 100%;
+    flex: none; 
+  }
+  .news-layout { grid-template-columns: 1fr; }
+  .slider-container { height: 50vh; min-height: 400px; }
 }
 </style>

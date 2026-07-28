@@ -11,6 +11,10 @@ const router = useRouter();
 const currentUser = ref(null);
 // Biến trạng thái bật/tắt menu hồ sơ cá nhân
 const isDropdownOpen = ref(false);
+// Biến trạng thái bật/tắt menu mobile (hamburger)
+const isMobileMenuOpen = ref(false);
+// Biến trạng thái bật/tắt Sub-menu (Trang chủ)
+const isSubMenuOpen = ref(false);
 
 // Trạng thái yêu thích
 const isFavoritesOpen = ref(false);
@@ -37,6 +41,8 @@ const toggleFavoritesDropdown = () => {
   isFavoritesOpen.value = !isFavoritesOpen.value;
   if (isFavoritesOpen.value) {
     loadFavorites();
+    isDropdownOpen.value = false; // Đóng profile nếu đang mở
+    isSubMenuOpen.value = false;  // Đóng submenu nếu đang mở
   }
 };
 
@@ -85,11 +91,10 @@ const goToDetail = (id) => {
   router.push(`/property/${id}`);
 };
 
-// 4. Bắt sự kiện khi người dùng bấm THÊM yêu thích từ trang khác (Trang chủ, chi tiết...)
+// 4. Bắt sự kiện khi người dùng bấm THÊM yêu thích từ trang khác
 const handleFavoritesUpdated = (event) => {
   loadFavorites();
   
-  // Kiểm tra nếu sự kiện này là do bấm "THÊM" (isFavorited = true) từ một trang khác
   if (event && event.detail && event.detail.isFavorited === true) {
     toast.success("Đã thêm vào danh sách yêu thích!", {
       autoClose: 2000,
@@ -98,7 +103,6 @@ const handleFavoritesUpdated = (event) => {
   }
 };
 
-// Kiểm tra khi web vừa load xem có tài khoản trong bộ nhớ không
 onMounted(() => {
   const storedUser = localStorage.getItem('user');
   if (storedUser) {
@@ -112,36 +116,68 @@ onUnmounted(() => {
   window.removeEventListener('favorites-updated', handleFavoritesUpdated);
 });
 
-// Hàm bật/tắt menu avatar
-const toggleDropdown = () => {
-  isDropdownOpen.value = !isDropdownOpen.value;
+// Hàm bật/tắt Sub menu Trang chủ
+const toggleSubMenu = () => {
+  isSubMenuOpen.value = !isSubMenuOpen.value;
 };
 
-// Hàm đăng xuất
+const toggleDropdown = () => {
+  isDropdownOpen.value = !isDropdownOpen.value;
+  isFavoritesOpen.value = false; // Đóng favorites nếu đang mở
+  isSubMenuOpen.value = false;   // Đóng submenu nếu đang mở
+};
+
+const toggleMobileMenu = () => {
+  isMobileMenuOpen.value = !isMobileMenuOpen.value;
+};
+
+const closeMobileMenu = () => {
+  isMobileMenuOpen.value = false;
+  isSubMenuOpen.value = false; // Khi đóng menu chính, đóng luôn menu con
+};
+
 const handleLogout = () => {
-  localStorage.removeItem('user'); // Xóa bộ nhớ
-  window.location.href = '/'; // Chuyển về trang đăng nhập và tải lại web
+  localStorage.removeItem('user'); 
+  window.location.href = '/'; 
 };
 </script>
 
 <template>
-    <header>
+    <header class="navbar-glass">
       <div class="header-main">
-        <router-link to="/"><img src="../assets/img/Screenshot 2026-02-02 143636.png" alt=""></router-link>
         
-        <ul class="menu">
-          <li><router-link to="/">Trang chủ <i class="ti-angle-double-down"></i> </router-link>
+        <!-- Nút Menu Mobile (Hamburger) -->
+        <button class="mobile-menu-btn" @click="toggleMobileMenu">
+          <i class="fa-solid" :class="isMobileMenuOpen ? 'fa-xmark' : 'fa-bars'"></i>
+        </button>
+
+        <router-link to="/" class="logo-link" @click="closeMobileMenu">
+            <img src="../assets/img/Screenshot 2026-02-02 143636.png" alt="Golden House Logo">
+        </router-link>
+        
+        <ul class="menu" :class="{ 'menu-mobile-open': isMobileMenuOpen }">
+          
+          <!-- Thay đổi nút Trang chủ thành dạng Toggle (Click để mở) -->
+          <li :class="{ 'dropdown-open': isSubMenuOpen }">
+            <a href="#" @click.prevent="toggleSubMenu" :class="{ 'active-link': isSubMenuOpen }">
+              Trang chủ <i class="fa-solid fa-chevron-down icon-small"></i>
+            </a>
             <ul class="sub-menu">
-              <li><router-link to="">Vì sao nên chọn chúng tôi</router-link></li>
-              <li><router-link to="">Một số hình ảnh dự án </router-link></li>
+              <!-- Bổ sung nút quay về trang chủ để người dùng điện thoại dễ thao tác -->
+              <li @click="closeMobileMenu"><router-link to="/">Về trang chủ</router-link></li>
+              <li @click="closeMobileMenu"><router-link to="">Vì sao nên chọn chúng tôi</router-link></li>
+              <li @click="closeMobileMenu"><router-link to="">Một số hình ảnh dự án</router-link></li>
             </ul>
           </li>
-          <li><router-link to="">Giới thiệu</router-link></li>
-          <li><router-link to="/for-rent">Cho thuê</router-link></li>
-          <li><router-link to="/post-property">Đăng Bán</router-link></li>
+
+          <!-- Các trang khác -->
+          <li @click="closeMobileMenu"><router-link to="">Giới thiệu</router-link></li>
+          <li @click="closeMobileMenu"><router-link to="/for-rent">Cho thuê</router-link></li>
+          <li @click="closeMobileMenu"><router-link to="/post-property">Đăng Bán</router-link></li>
         </ul>
 
-        <div class="header-action" style="display: flex; align-items: center; gap: 20px;">
+        <div class="header-action">
+          
           <!-- Favorites Widget -->
           <div v-if="currentUser" class="favorites-container">
             <button class="favorites-btn" @click="toggleFavoritesDropdown" title="Danh sách yêu thích">
@@ -150,28 +186,34 @@ const handleLogout = () => {
             </button>
 
             <!-- Dropdown Favorites -->
-            <div v-if="isFavoritesOpen" class="favorites-dropdown">
-              <div class="favorites-header">
-                <span>Yêu thích ({{ favoriteCount }})</span>
-                <button class="clear-all-btn" @click="clearAllFavorites" v-if="favoriteCount > 0">Xóa hết</button>
+            <transition name="dropdown-fade">
+              <div v-if="isFavoritesOpen" class="favorites-dropdown">
+                <div class="favorites-header">
+                  <span><i class="fa-solid fa-heart" style="color: #ef4444; margin-right: 5px;"></i> Yêu thích ({{ favoriteCount }})</span>
+                  <button class="clear-all-btn" @click="clearAllFavorites" v-if="favoriteCount > 0">Xóa hết</button>
+                </div>
+                
+                <ul class="favorites-list" v-if="favoriteCount > 0">
+                  <li v-for="item in favoriteList" :key="item._id" class="favorite-item">
+                    <div class="img-wrapper">
+                      <img :src="item.images && item.images.length > 0 ? `http://localhost:5000/${item.images[0]}` : 'https://placehold.co/50x50?text=No+Image'" class="fav-item-img">
+                    </div>
+                    <div class="fav-item-details" @click="goToDetail(item._id)">
+                      <span class="fav-item-title">{{ item.title }}</span>
+                      <span class="fav-item-price">{{ formatPrice(item.price) }}</span>
+                    </div>
+                    <button class="fav-remove-btn" @click.stop="removeFavorite(item._id)" title="Bỏ yêu thích">
+                      <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                  </li>
+                </ul>
+                
+                <div class="favorites-empty" v-else>
+                  <i class="fa-regular fa-heart"></i>
+                  <p>Chưa có dự án nào được lưu</p>
+                </div>
               </div>
-              <ul class="favorites-list" v-if="favoriteCount > 0">
-                <li v-for="item in favoriteList" :key="item._id" class="favorite-item">
-                  <img :src="item.images && item.images.length > 0 ? `http://localhost:5000/${item.images[0]}` : 'https://placehold.co/50x50?text=No+Image'" class="fav-item-img">
-                  <div class="fav-item-details" @click="goToDetail(item._id)">
-                    <span class="fav-item-title">{{ item.title }}</span>
-                    <span class="fav-item-price">{{ formatPrice(item.price) }}</span>
-                  </div>
-                  <button class="fav-remove-btn" @click="removeFavorite(item._id)" title="Bỏ yêu thích">
-                    <i class="fa-solid fa-trash-can"></i>
-                  </button>
-                </li>
-              </ul>
-              <div class="favorites-empty" v-else>
-                <i class="fa-regular fa-heart"></i>
-                <p>Chưa có bài đăng yêu thích</p>
-              </div>
-            </div>
+            </transition>
           </div>
           
           <!-- TRƯỜNG HỢP 1: ĐÃ ĐĂNG NHẬP -->
@@ -182,27 +224,39 @@ const handleLogout = () => {
             </div>
             
             <!-- Menu thả xuống của Avatar -->
-            <div v-if="isDropdownOpen" class="profile-dropdown">
-              <div class="user-info">
-                <span>Xin chào, <b>{{ currentUser.name }}</b></span>
+            <transition name="dropdown-fade">
+              <div v-if="isDropdownOpen" class="profile-dropdown">
+                <div class="user-info">
+                  <span class="avatar-mini">{{ currentUser.name.charAt(0).toUpperCase() }}</span>
+                  <div class="user-text">
+                    <p class="greeting">Xin chào,</p>
+                    <p class="user-name">{{ currentUser.name }}</p>
+                  </div>
+                </div>
+                <ul class="profile-menu-list">
+                  <li>
+                    <router-link :to="currentUser.role === 'admin' ? '/AdminDashboard' : '/UserDashboard'" @click="toggleDropdown">
+                      <i class="fa-solid fa-list-check"></i> Quản lý tin đăng
+                    </router-link>
+                  </li>
+                  <li>
+                    <router-link to="" @click="toggleDropdown">
+                      <i class="fa-solid fa-gear"></i> Cài đặt tài khoản
+                    </router-link>
+                  </li>
+                  <!-- Nút Đăng xuất -->
+                  <li class="logout-item" @click="handleLogout">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i> Đăng xuất
+                  </li>
+                </ul>
               </div>
-              <ul class="profile-menu-list">
-                <li>
-                  <router-link :to="currentUser.role === 'admin' ? '/AdminDashboard' : '/UserDashboard'">
-                    Quản lý tin đăng
-                  </router-link>
-                </li>
-                <li><router-link to="">Cài đặt tài khoản</router-link></li>
-                <!-- Nút Đăng xuất -->
-                <li class="logout-item" @click="handleLogout">Đăng xuất</li>
-              </ul>
-            </div>
+            </transition>
           </div>
 
           <!-- TRƯỜNG HỢP 2: CHƯA ĐĂNG NHẬP -->
           <div v-else class="auth-buttons">
-            <button class="btn-contact"><router-link to="/login">Đăng nhập</router-link></button>
-            <button class="btn-contact"><router-link to="/register">Đăng ký</router-link></button>
+            <router-link to="/login" class="btn-text">Đăng nhập</router-link>
+            <router-link to="/register" class="btn-contact">Đăng ký</router-link>
           </div>
 
         </div>
@@ -211,376 +265,633 @@ const handleLogout = () => {
 </template>
 
 <style scoped>
+/* Biến màu sắc toàn cục - Khớp với trang chủ */
+* {
+  --primary-gold: #e5c158;
+  --dark-text: #2F2F2F;
+  --light-bg: #f8f9fa;
+  --danger-red: #ef4444;
+  --hover-gold: #d4af37;
+  --deep-slate: rgba(15, 23, 42, 0.95);
+}
 
-  header {
-    width: 100%;
-    height: 80px;
-    background-color: #2F2F2F;
-    position: fixed; 
-    top: 0;          
-    left: 0;
-    z-index: 100; /* Nâng z-index lên để không bị che bởi nội dung dưới */
-  }
+/* ================= HEADER & NAVBAR ================= */
+.navbar-glass {
+  width: 100%;
+  height: 70px; 
+  background-color: var(--deep-slate);
+  backdrop-filter: blur(12px); 
+  -webkit-backdrop-filter: blur(12px);
+  position: fixed; 
+  top: 0; left: 0;
+  z-index: 999;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  transition: all 0.4s ease;
+}
 
+.header-main {
+  max-width: 1200px;
+  height: 100%;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 20px;
+}
+
+.logo-link img {
+  height: 50px; 
+  object-fit: contain;
+}
+
+.mobile-menu-btn {
+  display: none; /* Ẩn mặc định trên PC */
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 24px;
+  cursor: pointer;
+  padding: 5px;
+}
+
+
+/* ================= MENU CHÍNH ================= */
+.menu {
+  display: flex;
+  list-style: none;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  align-items: center;
+}
+
+.menu > li {
+  position: relative;
+  height: 70px; 
+  display: flex;
+  align-items: center;
+}
+
+.menu li a {
+  text-decoration: none;
+  color: #cbd5e1;
+  font-weight: 600;
+  font-size: 15px;
+  transition: all 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+  padding: 8px 16px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.menu li a:hover, .menu li a.active-link {
+  color: var(--primary-gold);
+  background-color: rgba(229, 193, 88, 0.1);
+}
+
+.icon-small {
+  font-size: 11px;
+  transition: transform 0.3s ease;
+}
+
+/* Xoay icon khi menu được mở (Bấm) */
+.menu > li.dropdown-open .icon-small {
+  transform: rotate(180deg);
+}
+
+/* --- MENU CON (SUB-MENU) --- */
+.sub-menu {
+  visibility: hidden;
+  opacity: 0;
+  position: absolute; 
+  top: 80px; 
+  left: 0;
+  width: 240px;        
+  background-color: #ffffff;
+  list-style: none;
+  padding: 8px 0;          
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.15); 
+  border: 1px solid #f1f5f9;
+  z-index: 1000;       
+  transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+  will-change: transform, opacity;
+}
+
+.sub-menu::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 20px;
+  width: 12px;
+  height: 12px;
+  background: #ffffff;
+  transform: rotate(45deg);
+  border-left: 1px solid #f1f5f9;
+  border-top: 1px solid #f1f5f9;
+}
+
+/* Hiện sub-menu khi class là 'dropdown-open' (bằng sự kiện click) thay vì 'hover' */
+.menu li.dropdown-open .sub-menu {
+  visibility: visible;
+  opacity: 1;
+  top: 65px; 
+}
+
+.sub-menu li {
+  padding: 0 8px;
+  height: auto;
+}
+
+.sub-menu li a {
+  color: var(--dark-text);
+  padding: 10px 16px; 
+  display: block;
+  font-weight: 500;
+  border-radius: 6px;
+}
+
+.sub-menu li a:hover {
+  background-color: #f8fafc; 
+  color: var(--primary-gold);
+  transform: translateX(4px); 
+}
+
+
+/* ================= HEADER ACTIONS & BUTTONS ================= */
+.header-action {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.auth-buttons {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.btn-text {
+  color: #cbd5e1;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 15px;
+  transition: color 0.3s ease;
+}
+
+.btn-text:hover {
+  color: #fff;
+}
+
+.btn-contact {
+  background-color: var(--primary-gold);
+  color: var(--dark-text);
+  text-decoration: none;
+  padding: 10px 22px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 15px;
+  transition: all 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+  box-shadow: 0 4px 10px rgba(229, 193, 88, 0.2);
+  display: inline-block;
+  will-change: transform, box-shadow;
+}
+
+.btn-contact:hover { 
+  background-color: var(--hover-gold); 
+  transform: translateY(-2px);
+  box-shadow: 0 6px 15px rgba(229, 193, 88, 0.4);
+}
+
+
+/* ================= AVATAR & HỒ SƠ ================= */
+.profile-container, .favorites-container {
+  position: relative;
+}
+
+.avatar-trigger {
+  width: 42px;
+  height: 42px;
+  background: linear-gradient(135deg, var(--primary-gold), var(--hover-gold));
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 800;
+  color: #fff;
+  border: 2px solid rgba(255,255,255,0.2);
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+}
+
+.avatar-trigger:hover {
+  transform: scale(1.1);
+  border-color: #fff;
+  box-shadow: 0 4px 15px rgba(229, 193, 88, 0.5);
+}
+
+.profile-dropdown {
+  position: absolute;
+  top: 55px; 
+  right: 0;
+  width: 260px;
+  background-color: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 15px 35px rgba(0,0,0,0.15);
+  border: 1px solid #f1f5f9;
+  overflow: hidden;
+  z-index: 1000;
+  transform-origin: top right;
+}
+
+.user-info {
+  padding: 20px;
+  background-color: #f8fafc;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.avatar-mini {
+  width: 45px; height: 45px;
+  background: var(--primary-gold);
+  color: #fff;
+  font-size: 20px; font-weight: bold;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.user-text .greeting {
+  font-size: 13px;
+  color: #64748b;
+  margin: 0;
+}
+
+.user-text .user-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--dark-text);
+  margin: 0;
+}
+
+.profile-menu-list {
+  list-style: none;
+  padding: 8px;
+  margin: 0;
+}
+
+.profile-menu-list li {
+  padding: 4px;
+}
+
+.profile-menu-list li a, .logout-item {
+  text-decoration: none;
+  color: #475569;
+  font-weight: 500;
+  font-size: 14px;
+  padding: 10px 15px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.profile-menu-list li a i, .logout-item i {
+  font-size: 16px;
+  width: 20px;
+  text-align: center;
+  color: #94a3b8;
+  transition: color 0.3s ease;
+}
+
+.profile-menu-list li a:hover {
+  background-color: #f1f5f9;
+  color: var(--dark-text);
+  transform: translateX(4px);
+}
+
+.profile-menu-list li a:hover i {
+  color: var(--primary-gold);
+}
+
+.logout-item:hover {
+  background-color: #fef2f2 !important;
+  color: var(--danger-red) !important;
+  transform: translateX(4px);
+}
+.logout-item:hover i {
+  color: var(--danger-red);
+}
+
+
+/* ================= FAVORITES (YÊU THÍCH) ================= */
+.favorites-btn {
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.1);
+  color: #fca5a5;
+  width: 42px; height: 42px;
+  border-radius: 50%;
+  font-size: 18px;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.favorites-btn:hover {
+  background: #fff;
+  color: var(--danger-red);
+  transform: scale(1.1);
+  box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
+}
+
+.favorites-badge {
+  position: absolute;
+  top: -4px; right: -4px;
+  background: var(--danger-red);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid var(--deep-slate);
+  box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+}
+
+.favorites-dropdown {
+  position: absolute;
+  top: 55px;
+  right: -20px;
+  width: 340px;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15);
+  border: 1px solid #f1f5f9;
+  z-index: 1000;
+  overflow: hidden;
+  transform-origin: top right;
+}
+
+.favorites-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  font-weight: 700;
+  color: var(--dark-text);
+  font-size: 15px;
+}
+
+.clear-all-btn {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: all 0.2s;
+}
+
+.clear-all-btn:hover {
+  background: #fef2f2;
+  color: var(--danger-red);
+}
+
+.favorites-list {
+  list-style: none;
+  padding: 0; margin: 0;
+  max-height: 350px;
+  overflow-y: auto;
+}
+
+.favorites-list::-webkit-scrollbar { width: 6px; }
+.favorites-list::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 10px; }
+
+.favorite-item {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 15px 20px;
+  border-bottom: 1px solid #f1f5f9;
+  transition: background 0.3s ease;
+  cursor: pointer;
+}
+
+.favorite-item:hover { background: #f8fafc; }
+
+.img-wrapper {
+  width: 70px; height: 50px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.fav-item-img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+.favorite-item:hover .fav-item-img { transform: scale(1.1); }
+
+.fav-item-details {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fav-item-title {
+  color: var(--dark-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.fav-item-price {
+  color: var(--danger-red);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.fav-remove-btn {
+  background: #f1f5f9;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px;
+  transition: all 0.3s ease;
+}
+
+.fav-remove-btn:hover {
+  background: var(--danger-red);
+  color: #fff;
+  transform: rotate(10deg);
+}
+
+.favorites-empty {
+  padding: 50px 20px;
+  text-align: center;
+  color: #94a3b8;
+}
+
+.favorites-empty i {
+  font-size: 40px;
+  margin-bottom: 12px;
+  display: block;
+  color: #e2e8f0;
+}
+
+.favorites-empty p {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+
+/* ================= VUE TRANSITIONS ================= */
+.dropdown-fade-enter-active,
+.dropdown-fade-leave-active {
+  transition: opacity 0.3s cubic-bezier(0.165, 0.84, 0.44, 1), 
+              transform 0.3s cubic-bezier(0.165, 0.84, 0.44, 1);
+}
+
+.dropdown-fade-enter-from,
+.dropdown-fade-leave-to {
+  opacity: 0;
+  transform: scale(0.95) translateY(-10px);
+}
+
+
+/* ================= RESPONSIVE (MOBILE) ================= */
+@media (max-width: 768px) {
   .header-main {
-    max-width: 1200px;
-    margin: 0 auto;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0 20px;
+    padding: 0 15px;
+  }
+  
+  .mobile-menu-btn {
+    display: block; /* Hiện nút Hamburger */
   }
 
-  .header-main > a > img {
-    height: 80px;
-    padding-left: 40px;
+  /* Định dạng lại Logo trên mobile */
+  .logo-link {
+    margin-right: auto;
+    margin-left: 10px;
+  }
+  
+  .logo-link img {
+    height: 40px;
   }
 
+  /* Biến Menu ngang thành Menu trượt dọc (Off-canvas) */
   .menu {
-    display: flex;
-    list-style: none;
-    gap: 30px;
-    margin: 0;
-    padding: 0;
-  }
-
-  .menu > li {
-    position: relative;
-    padding: 10px 0; 
-  }
-
-  .menu li a {
-    text-decoration: none;
-    color: white;
-    font-weight: 500;
-    transition: color 0.3s;
-    padding: 10px 20px;
-    border-radius: 5px;
-    display: block; 
-  }
-
-  .menu li a:hover {
-    color: #000000;
-    background-color: #fbbf24;
-    transition: 0.4s;
-  }
-
-  /* --- PHẦN MENU CON (SUB-MENU) --- */
-  .sub-menu {
-    display: none;       
-    position: absolute;  
-    top: 100%;           
-    left: 0;
-    width: 250px;        
-    background-color: #8f8d8d;
-    list-style: none;
-    padding: 0;          
-    border-radius: 5px;
-    box-shadow: 0 4px 6px rgba(0,0,0,0.3); 
-    z-index: 1000;       
-    margin-top: 0;       
-  }
-
-  .menu li:hover .sub-menu {
-    display: block;
-  }
-
-  .sub-menu li a {
-    color: white;
-    padding: 12px 20px; 
-    display: block;
-    border-bottom: 1px solid rgba(255,255,255,0.1); 
-  }
-
-  .sub-menu li a:hover {
-    background-color: #666; 
-    color: #fbbf24;
-  }
-
-  .btn-contact {
-    background-color: #ffcc00;
-    border: none;
-    padding: 10px 20px;
-    border-radius: 5px;
-    font-weight: bold;
-    cursor: pointer;
-    margin-right: 10px;
-  }
-
-  .btn-contact a { 
-    text-decoration: none; 
-    color: black;
-  }
-
-  .btn-contact:hover { 
-    background-color: #72fd0f; 
-    transition: 0.3s; 
-  }
-
-  /* Nhóm nút Đăng nhập / Đăng ký */
-  .auth-buttons {
-    display: flex;
-  }
-
-/* phần avata */
-  .profile-container {
-    position: relative;
-  }
-
-  .avatar-trigger {
-    width: 45px;
-    height: 45px;
-    background-color: #ffcc00;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    font-size: 20px;
-    font-weight: bold;
-    color: black;
-    border: 2px solid white;
-    transition: 0.3s;
-  }
-
-  .avatar-trigger:hover {
-    background-color: #72fd0f;
-    transform: scale(1.05);
-  }
-
-  .profile-dropdown {
     position: absolute;
-    top: 60px; /* Cách avatar một chút */
-    right: 0;
-    width: 220px;
-    background-color: #ffffff;
-    border-radius: 5px;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.5);
-    overflow: hidden;
-    z-index: 1000;
-  }
-
-  .user-info {
-    padding: 15px;
-    background-color: #f5f5f5;
-    color: #333;
-    text-align: center;
-    border-bottom: 1px solid #ddd;
-  }
-
-  .profile-menu-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-  }
-
-  .profile-menu-list li {
-    padding: 12px 15px;
-    cursor: pointer;
-    color: #333;
-    font-weight: 500;
-    border-bottom: 1px solid #f0f0f0;
-    transition: 0.3s;
-  }
-
-  .profile-menu-list li a {
-    text-decoration: none;
-    color: #333;
-    display: block;
-  }
-
-  .profile-menu-list li:hover {
-    background-color: #f9f9f9;
-    padding-left: 20px; /* Hiệu ứng đẩy chữ thụt vào khi hover */
-    color: #72fd0f;
-  }
-
-  .profile-menu-list li a:hover {
-    color: #000;
-  }
-
-  .logout-item {
-    color: red !important;
-    font-weight: bold;
-  }
-
-  .logout-item:hover {
-    background-color: #ffe6e6 !important;
-    color: red !important;
-  }
-
-  /* FAVORITES STYLES */
-  .favorites-container {
-    position: relative;
-  }
-
-  .favorites-btn {
-    background: none;
-    border: none;
-    color: #fca5a5;
-    font-size: 24px;
-    cursor: pointer;
-    position: relative;
-    padding: 6px;
-    transition: all 0.3s ease;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .favorites-btn:hover {
-    color: #ef4444;
-    transform: scale(1.1);
-  }
-
-  .favorites-badge {
-    position: absolute;
-    top: -2px;
-    right: -2px;
-    background: #ef4444;
-    color: #ffffff;
-    font-size: 10px;
-    font-weight: 700;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 2px solid #2F2F2F;
-  }
-
-  .favorites-dropdown {
-    position: absolute;
-    top: 55px;
-    right: -50px;
-    width: 320px;
-    background: #ffffff;
-    border-radius: 12px;
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
-    border: 1px solid #e2e8f0;
-    z-index: 1000;
-    overflow: hidden;
-    animation: slideDown 0.25s ease-out;
-  }
-
-  @keyframes slideDown {
-    from { opacity: 0; transform: translateY(-10px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  .favorites-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 14px 18px;
-    background: #f8fafc;
-    border-bottom: 1px solid #edf2f7;
-    font-weight: 700;
-    color: #1e293b;
-    font-size: 14px;
-  }
-
-  .clear-all-btn {
-    background: none;
-    border: none;
-    color: #ef4444;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    padding: 2px 6px;
-    border-radius: 4px;
-    transition: background 0.2s;
-  }
-
-  .clear-all-btn:hover {
-    background: #fecdd3;
-  }
-
-  .favorites-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    max-height: 320px;
+    top: 70px;
+    left: -100%; /* Ẩn ra khỏi màn hình bên trái */
+    width: 100%;
+    height: calc(100vh - 70px);
+    background-color: var(--deep-slate);
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 20px;
+    transition: left 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+    box-shadow: 4px 10px 20px rgba(0,0,0,0.5);
     overflow-y: auto;
   }
 
-  .favorite-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 18px;
-    border-bottom: 1px solid #edf2f7;
-    transition: background 0.2s;
+  .menu.menu-mobile-open {
+    left: 0; /* Trượt vào màn hình khi bấm nút */
   }
 
-  .favorite-item:hover {
-    background: #f8fafc;
-  }
-
-  .fav-item-img {
-    width: 70px;
-    height: 50px;
-    object-fit: cover;
-    border-radius: 6px;
-    border: 1px solid #e2e8f0;
-    flex-shrink: 0;
-  }
-
-  .fav-item-details {
-    flex: 1;
-    display: flex;
+  .menu > li {
+    width: 100%;
+    height: auto;
     flex-direction: column;
-    gap: 4px;
-    cursor: pointer;
+    align-items: flex-start;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
   }
 
-  .fav-item-title {
-    color: #1e293b;
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1.3;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 170px;
+  .menu > li > a {
+    width: 100%;
+    padding: 15px 0;
+    justify-content: space-between;
   }
 
-  .fav-item-price {
-    color: #e5c158;
-    font-size: 12px;
-    font-weight: 700;
-  }
-
-  .fav-remove-btn {
-    background: none;
+  /* Tinh chỉnh Sub-menu trên Mobile - Đổi hành vi sang Bấm (Click) */
+  .sub-menu {
+    position: static;
+    visibility: hidden; /* Mặc định ẩn */
+    opacity: 0;
+    width: 100%;
+    box-shadow: none;
+    background: transparent;
     border: none;
-    color: #a0aec0;
-    cursor: pointer;
-    padding: 6px;
-    font-size: 14px;
-    transition: color 0.2s;
+    padding-left: 15px;
+    display: none; 
+  }
+  
+  .sub-menu::before {
+    display: none;
+  }
+  
+  .sub-menu li a {
+    color: #94a3b8;
+  }
+  
+  .sub-menu li a:hover {
+    background-color: rgba(255,255,255,0.05);
   }
 
-  .fav-remove-btn:hover {
-    color: #ef4444;
+  /* CSS: Khi bấm mở thì mới block ra thay vì hover (Lưu ý: bỏ .menu li:hover .sub-menu) */
+  .menu li.dropdown-open .sub-menu {
+    display: block; 
+    visibility: visible;
+    opacity: 1;
   }
 
-  .favorites-empty {
-    padding: 40px 20px;
-    text-align: center;
-    color: #a0aec0;
+  /* Tinh chỉnh Nút đăng nhập/đăng ký */
+  .header-action {
+    gap: 12px;
   }
-
-  .favorites-empty i {
-    font-size: 32px;
-    margin-bottom: 10px;
-    display: block;
+  
+  .btn-text {
+    display: none; 
   }
-
-  .favorites-empty p {
-    margin: 0;
+  
+  .btn-contact {
+    padding: 8px 16px;
     font-size: 13px;
-    font-weight: 500;
   }
+
+  /* Fix chống tràn cho Dropdown (Yêu thích & Avatar) */
+  .favorites-dropdown {
+    width: calc(100vw - 30px);
+    right: -10px; /* Khít với lề màn hình */
+  }
+
+  .profile-dropdown {
+    width: calc(100vw - 30px);
+    right: -10px;
+  }
+}
 </style>
