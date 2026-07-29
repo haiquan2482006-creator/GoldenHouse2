@@ -3,6 +3,7 @@ import { ref, onMounted, onUnmounted, computed } from 'vue';
 import axios from 'axios';
 import { useRouter } from 'vue-router';
 import Navbar from '../components/Navbar.vue';
+import { checkUserLockAndNotify } from '../utils/userLock';
 
 const router = useRouter();
 const properties = ref([]);
@@ -102,8 +103,20 @@ const filteredProperties = computed(() => {
 // Favorite handling
 const favorites = ref([]);
 
+const getFavKey = () => {
+  const storedUser = localStorage.getItem('user');
+  if (storedUser) {
+    try {
+      const u = JSON.parse(storedUser);
+      if (u && (u._id || u.username)) return `favorites_${u._id || u.username}`;
+    } catch (e) {}
+  }
+  return 'favorites_guest';
+};
+
 const loadFavorites = () => {
-  const saved = localStorage.getItem('favorites');
+  const key = getFavKey();
+  const saved = localStorage.getItem(key);
   favorites.value = saved ? JSON.parse(saved) : [];
 };
 
@@ -118,13 +131,23 @@ const toggleFavoriteProperty = (item) => {
     router.push('/login');
     return;
   }
+
+  // Kiểm tra tài khoản có bị khóa tạm thời hay không
+  try {
+    const userObj = JSON.parse(storedUser);
+    if (checkUserLockAndNotify(userObj, 'thực hiện yêu thích dự án')) {
+      return; // Bị khóa -> Chặn hành động
+    }
+  } catch (e) {}
+  const key = getFavKey();
   const isFav = isPropertyFavorited(item._id);
   if (isFav) {
     favorites.value = favorites.value.filter(fav => fav._id !== item._id);
   } else {
-    favorites.value.push(item);
+    const favItem = typeof item === 'object' ? { ...item, favoritedAt: new Date().toISOString() } : item;
+    favorites.value.push(favItem);
   }
-  localStorage.setItem('favorites', JSON.stringify(favorites.value));
+  localStorage.setItem(key, JSON.stringify(favorites.value));
   window.dispatchEvent(new CustomEvent('favorites-updated', { detail: { id: item._id, isFavorited: !isFav } }));
 };
 

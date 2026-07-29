@@ -74,7 +74,7 @@
         </button>
 
         <div class="user-profile" :class="{ 'collapsed-profile': isSidebarCollapsed }">
-          <img :src="`https://ui-avatars.com/api/?name=${loggedInUser?.name || 'User'}&background=f59e0b&color=fff`" alt="Avatar" class="avatar">
+          <img :src="computedAvatarUrl" alt="Avatar" class="avatar">
           <div class="user-info" v-if="!isSidebarCollapsed">
             <span class="user-name">{{ loggedInUser?.name }}</span>
             <span class="user-role">Người bán</span>
@@ -96,6 +96,18 @@
           <i class="fa-solid fa-arrow-right-from-bracket"></i>
           <span>Thoát về trang chủ</span>
         </button>
+      </div>
+
+      <!-- Banner Cảnh báo khóa tài khoản đếm ngược thời gian thực -->
+      <div v-if="isUserLocked(loggedInUser)" class="user-lock-banner fade-in">
+        <i class="fa-solid fa-triangle-exclamation lock-banner-icon"></i>
+        <div class="lock-banner-info">
+          <h4>Tài khoản của bạn hiện đang bị khóa tạm thời!</h4>
+          <p v-if="loggedInUser?.lockReason">Lý do khóa: <strong>{{ loggedInUser.lockReason }}</strong></p>
+          <p class="lock-countdown-text">
+            <i class="fa-solid fa-clock"></i> Thời gian mở khóa còn lại: <strong>{{ getRemainingLockTime(loggedInUser.lockUntil) }}</strong>
+          </p>
+        </div>
       </div>
 
       <!-- [USER] OVERVIEW TAB -->
@@ -193,6 +205,7 @@
                 </td>
                 <td>{{ item.luotXem }} <i class="fa-solid fa-eye"></i></td>
                 <td>
+                  <button v-if="item.trangThai !== 'Chờ phê duyệt' && item.status !== 'Chờ phê duyệt'" @click="openEditModal(item._id)" class="btn-action edit">Cập nhật</button>
                   <button @click="markAsSold(item._id)" class="btn-action sold">Đã bán</button>
                   <button @click="deletePost(item._id)" class="btn-action delete">Gỡ tin</button>
                 </td>
@@ -210,7 +223,7 @@
 
       <!-- [USER] HISTORY TAB -->
       <section v-if="currentTab === 'history'" class="tab-content fade-in">
-        <h2 class="section-title">Lịch sử tin đăng (Đã bán / Đã xóa)</h2>
+        <h2 class="section-title">Lịch sử tin đăng (Đã bán)</h2>
         <div class="table-container">
           <table class="data-table">
             <thead>
@@ -239,6 +252,7 @@
                 </td>
                 <td>{{ item.ngayCapNhat }}</td>
                 <td>
+                  <button v-if="item.trangThai !== 'Chờ phê duyệt' && item.status !== 'Chờ phê duyệt'" @click="openEditModal(item._id)" class="btn-action edit">Cập nhật</button>
                   <button @click="restorePost(item._id)" class="btn-action restore">Khôi phục</button>
                 </td>
               </tr>
@@ -264,12 +278,12 @@
 
         <div class="notifications-list">
           <div 
-            v-for="notif in notificationsList" 
+            v-for="notif in filteredNotifications" 
             :key="notif._id" 
             class="notification-card" 
             :class="{ 'unread': !notif.isRead }"
           >
-            <div class="notif-body">
+            <div class="notif-body" @click="handleNotificationClick(notif)" style="cursor: pointer;">
               <h4 class="notif-title">
                 {{ notif.title }}
                 <span v-if="!notif.isRead" class="unread-badge">Mới</span>
@@ -287,22 +301,131 @@
             </div>
           </div>
 
-          <div v-if="notificationsList.length === 0" class="no-notifications">
-            <i class="fa-regular fa-bell-slash no-notif-icon"></i>
-            <p>Hộp thư thông báo của bạn trống.</p>
+          <div v-if="filteredNotifications.length === 0" class="no-notifications">
+            <i class="fa-solid fa-bell-slash"></i>
+            <p>Bạn không có thông báo nào.</p>
           </div>
         </div>
       </section>
     </main>
+
+    <!-- ================= BẢNG CẬP NHẬT BÀI ĐĂNG (MODAL) ================= -->
+    <div v-if="showEditModal" class="modal-backdrop" @click.self="closeEditModal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3><i class="fa-solid fa-pen-to-square"></i> Cập nhật bài đăng bất động sản</h3>
+          <button class="btn-close-modal" @click="closeEditModal">&times;</button>
+        </div>
+
+        <div class="modal-body">
+          <form @submit.prevent="handleUpdateProperty" class="edit-property-form">
+            
+            <!-- Phần 1: Giá tiền & Tiêu đề -->
+            <div class="form-section">
+              <h4 class="section-subheading"><i class="fa-solid fa-tag"></i> Cập nhật giá tiền & Tiêu đề</h4>
+              
+              <div class="form-row">
+                <div class="form-group flex-1">
+                  <label>Giá tiền (VNĐ) <span class="required">*</span></label>
+                  <input type="number" v-model.number="editForm.price" required class="modal-input" placeholder="Ví dụ: 2500000000" />
+                  <span v-if="formattedPriceText" class="price-denomination-hint">
+                    <i class="fa-solid fa-money-bill-wave"></i> {{ formattedPriceText }}
+                  </span>
+                </div>
+                <div class="form-group flex-2">
+                  <label>Tiêu đề bài đăng <span class="required">*</span></label>
+                  <input type="text" v-model="editForm.title" required class="modal-input" placeholder="Nhập tiêu đề bài viết..." />
+                </div>
+              </div>
+            </div>
+
+            <!-- Phần 2: Thông tin mô tả -->
+            <div class="form-section">
+              <h4 class="section-subheading"><i class="fa-solid fa-align-left"></i> Thông tin mô tả</h4>
+              <div class="form-group">
+                <label>Mô tả chi tiết bài đăng</label>
+                <textarea v-model="editForm.description" rows="5" class="modal-textarea" placeholder="Nhập chi tiết về bất động sản, vị trí, đặc điểm, thông tin liên hệ..."></textarea>
+              </div>
+            </div>
+
+            <!-- Phần 3: Hình ảnh bất động sản (Quản lý nhiều ảnh) -->
+            <div class="form-section image-section">
+              <h4 class="section-subheading">
+                <i class="fa-solid fa-images"></i> Hình ảnh bất động sản
+                <span class="image-count-badge">Tổng {{ existingImages.length + selectedImages.length }} ảnh</span>
+              </h4>
+              
+              <!-- Danh sách ảnh hiện có -->
+              <div v-if="existingImages.length > 0" class="image-group">
+                <label class="sub-label">Ảnh hiện có trên bài viết (Bấm vào nút rác để gỡ):</label>
+                <div class="image-grid">
+                  <div v-for="img in existingImages" :key="img._id" class="img-card-wrapper">
+                    <img :src="`http://localhost:5000/${img.image_url}`" alt="Property image" class="img-preview" />
+                    <button type="button" class="btn-delete-img" @click="removeExistingImage(img._id)" title="Xóa ảnh này">
+                      <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                    <span v-if="img.is_thumbnail" class="thumb-badge">Ảnh bìa</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tải thêm nhiều ảnh mới -->
+              <div class="upload-zone-wrapper">
+                <label class="sub-label">Tải bổ sung thêm nhiều ảnh mới:</label>
+                <label class="custom-dropzone">
+                  <input type="file" multiple accept="image/*" @change="handleSelectNewImages" class="hidden-file-input" />
+                  <div class="dropzone-content">
+                    <div class="upload-icon-circle">
+                      <i class="fa-solid fa-cloud-arrow-up"></i>
+                    </div>
+                    <div class="dropzone-text">
+                      <span class="main-drop-text">Nhấp vào đây để chọn nhiều ảnh từ máy tính / điện thoại</span>
+                      <span class="sub-drop-text">Hỗ trợ chọn cùng lúc nhiều ảnh JPG, PNG, WEBP</span>
+                    </div>
+                  </div>
+                </label>
+                
+                <!-- Danh sách xem trước ảnh mới vừa chọn -->
+                <div v-if="previewImageUrls.length > 0" class="image-group new-images-group">
+                  <label class="sub-label">Ảnh mới chọn chờ tải lên ({{ previewImageUrls.length }} ảnh):</label>
+                  <div class="image-grid">
+                    <div v-for="(url, idx) in previewImageUrls" :key="idx" class="img-card-wrapper new-img-wrapper">
+                      <img :src="url" alt="New upload preview" class="img-preview" />
+                      <button type="button" class="btn-delete-img" @click="removeNewImage(idx)" title="Gỡ ảnh này">
+                        <i class="fa-solid fa-xmark"></i>
+                      </button>
+                      <span class="new-badge">Mới</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Modal Footer Actions -->
+            <div class="modal-footer">
+              <button type="button" class="btn-cancel-modal" @click="closeEditModal">Hủy bỏ</button>
+              <button type="submit" class="btn-save-modal" :disabled="isUpdating">
+                <i class="fa-solid fa-floppy-disk"></i> {{ isUpdating ? 'Đang lưu...' : 'Lưu thay đổi' }}
+              </button>
+            </div>
+
+          </form>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import axios from 'axios';
+import { isUserLocked, getRemainingLockTime, checkUserLockAndNotify } from '../utils/userLock';
 
 const router = useRouter();
+
+const nowTimestamp = ref(Date.now());
+let userDashboardTimer = null;
 
 // 1. Sidebar Collapsed State
 const isSidebarCollapsed = ref(false);
@@ -314,6 +437,18 @@ const toggleSidebar = () => {
 const storedUser = localStorage.getItem('user');
 const loggedInUser = ref(storedUser ? JSON.parse(storedUser) : null);
 
+const computedAvatarUrl = computed(() => {
+  if (!loggedInUser.value) return '';
+  if (!loggedInUser.value.avatarUrl) {
+    const displayName = loggedInUser.value.name || loggedInUser.value.username || 'User';
+    return `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=1a73e8&color=fff&size=128`;
+  }
+  if (loggedInUser.value.avatarUrl.startsWith('http') || loggedInUser.value.avatarUrl.startsWith('data:') || loggedInUser.value.avatarUrl.startsWith('blob:')) {
+    return loggedInUser.value.avatarUrl;
+  }
+  return `http://localhost:5000/${loggedInUser.value.avatarUrl}`;
+});
+
 // 3. Tab hiện tại
 const currentTab = ref('overview');
 
@@ -321,9 +456,52 @@ const currentTab = ref('overview');
 const properties = ref([]);
 const notificationsList = ref([]);
 
+// Lọc thông báo: CHỈ hiển thị thông báo phê duyệt/cập nhật NẾU đó là bài đăng thuộc sở hữu của chính tài khoản đăng nhập
+const filteredNotifications = computed(() => {
+  if (!loggedInUser.value || !loggedInUser.value._id) return [];
+
+  const currentUserIdStr = String(loggedInUser.value._id);
+
+  return notificationsList.value.filter(notif => {
+    if (!notif) return false;
+
+    // Lấy thông tin ID người tạo bài đăng (nếu có property_id)
+    let propOwnerId = '';
+    if (notif.property_id) {
+      if (typeof notif.property_id === 'object' && notif.property_id !== null) {
+        propOwnerId = String(notif.property_id.user_id?._id || notif.property_id.user_id || '');
+      }
+    }
+
+    const titleText = (notif.title || '').toLowerCase();
+    const messageText = (notif.message || '').toLowerCase();
+
+    // 1. Kiểm tra nếu thông báo có nội dung liên quan đến Phê duyệt / Mở bán / Cập nhật dự án
+    const isApprovalOrUpdateNotif = titleText.includes('phê duyệt') || 
+                                    messageText.includes('phê duyệt') || 
+                                    messageText.includes('mở bán') || 
+                                    titleText.includes('dự án yêu thích');
+
+    if (isApprovalOrUpdateNotif) {
+      // Nếu có thông tin chủ bài đăng mà KHÔNG KHỚP với tài khoản hiện tại -> ẨN LẬP TỨC!
+      if (propOwnerId && propOwnerId !== currentUserIdStr) {
+        return false;
+      }
+      
+      // Nếu user_id trực tiếp trên thông báo không trùng với loggedInUser._id -> Ẩn
+      const notifUserId = String(notif.user_id?._id || notif.user_id || '');
+      if (notifUserId && notifUserId !== currentUserIdStr) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+});
+
 // Đếm số lượng thông báo chưa đọc
 const unreadCount = computed(() => {
-  return notificationsList.value.filter(n => !n.isRead).length;
+  return filteredNotifications.value.filter(n => !n.isRead).length;
 });
 
 // Lọc bài viết của người dùng hiện tại
@@ -366,10 +544,10 @@ const approvedProperties = computed(() => {
     }));
 });
 
-// Lọc các bài đăng trong lịch sử (Đã bán, Đã xóa)
+// Lọc các bài đăng trong lịch sử (Chỉ hiển thị bài đăng Đã bán, không hiển thị bài đăng bị xóa)
 const historyProperties = computed(() => {
   return myProperties.value
-    .filter(item => item.status === 'Đã bán' || item.status === 'Đã xóa')
+    .filter(item => item.status === 'Đã bán')
     .map(item => ({
       _id: item._id,
       maTin: item._id ? item._id.substring(item._id.length - 6).toUpperCase() : '',
@@ -417,6 +595,39 @@ const markNotificationAsRead = async (id) => {
   }
 };
 
+// Chuyển hướng tới trang chi tiết dự án khi nhấn vào thông báo (nếu bài viết chưa bị xóa)
+const handleNotificationClick = async (notif) => {
+  if (!notif) return;
+
+  if (!notif.isRead) {
+    await markNotificationAsRead(notif._id);
+  }
+
+  // Kiểm tra nếu đây là thông báo bài đăng đã bị xóa bởi Admin -> Chỉ đánh dấu đã đọc, không chuyển hướng trang
+  const titleText = (notif.title || '').toLowerCase();
+  const messageText = (notif.message || '').toLowerCase();
+  const isDeletedNotif = titleText.includes('bị xóa') || 
+                         messageText.includes('bị xóa') || 
+                         (notif.property_id && typeof notif.property_id === 'object' && notif.property_id.status === 'Đã xóa');
+
+  if (isDeletedNotif) {
+    return;
+  }
+
+  let targetPropertyId = '';
+  if (notif.property_id) {
+    if (typeof notif.property_id === 'object' && notif.property_id !== null) {
+      targetPropertyId = String(notif.property_id._id || notif.property_id.id || '');
+    } else {
+      targetPropertyId = String(notif.property_id);
+    }
+  }
+
+  if (targetPropertyId && targetPropertyId !== '[object Object]') {
+    router.push(`/property/${targetPropertyId}`);
+  }
+};
+
 // Đánh dấu tất cả thông báo là đã đọc
 const markAllNotificationsAsRead = async () => {
   try {
@@ -445,6 +656,8 @@ const deleteNotification = async (id) => {
 
 // Xóa bài đăng
 const deletePost = async (id) => {
+  if (checkUserLockAndNotify(loggedInUser.value, 'gỡ hoặc hủy bài đăng này')) return;
+
   if (confirm("Bạn có chắc chắn muốn gỡ/hủy đăng bài viết này?")) {
     try {
       const response = await axios.delete(`http://localhost:5000/api/properties/${id}`);
@@ -461,6 +674,8 @@ const deletePost = async (id) => {
 
 // Đánh dấu đã bán
 const markAsSold = async (id) => {
+  if (checkUserLockAndNotify(loggedInUser.value, 'đánh dấu đã bán bài đăng này')) return;
+
   if (confirm("Bạn có chắc chắn muốn đánh dấu bài viết này là Đã bán?")) {
     try {
       const response = await axios.put(`http://localhost:5000/api/properties/${id}/status`, {
@@ -479,13 +694,15 @@ const markAsSold = async (id) => {
 
 // Khôi phục bài đăng từ lịch sử
 const restorePost = async (id) => {
+  if (checkUserLockAndNotify(loggedInUser.value, 'khôi phục bài đăng này')) return;
+
   if (confirm("Bạn có chắc chắn muốn khôi phục bài viết này về trạng thái hiển thị?")) {
     try {
       const response = await axios.put(`http://localhost:5000/api/properties/${id}/status`, {
         status: 'Đang Mở Bán'
       });
       if (response.data.success) {
-        alert("Khôi phục bài đăng thành công!");
+        alert("Đã khôi phục bài đăng thành công!");
         fetchProperties();
       }
     } catch (error) {
@@ -503,6 +720,151 @@ const goToPostProperty = () => {
 // Quay lại trang chủ
 const goToHome = () => {
   router.push('/');
+};
+
+// ================= BẢNG CẬP NHẬT BÀI ĐĂNG (MODAL LOGIC) =================
+const showEditModal = ref(false);
+const isUpdating = ref(false);
+const selectedImages = ref([]);
+const previewImageUrls = ref([]);
+const existingImages = ref([]);
+const deletedImageIds = ref([]);
+
+const editForm = ref({
+  _id: '',
+  price: 0,
+  title: '',
+  description: ''
+});
+
+// Định dạng đọc mệnh giá tiền (VD: 2.500.000.000 VNĐ - 2 Tỷ 500 Triệu)
+const formattedPriceText = computed(() => {
+  const val = Number(editForm.value.price);
+  if (!val || isNaN(val) || val <= 0) return '';
+  
+  const standardFormat = val.toLocaleString('vi-VN') + ' VNĐ';
+
+  let wordFormat = '';
+  if (val >= 1_000_000_000) {
+    const ty = Math.floor(val / 1_000_000_000);
+    const trieu = Math.floor((val % 1_000_000_000) / 1_000_000);
+    if (trieu > 0) {
+      wordFormat = `${ty} Tỷ ${trieu} Triệu`;
+    } else {
+      wordFormat = `${ty} Tỷ`;
+    }
+  } else if (val >= 1_000_000) {
+    const trieu = Math.floor(val / 1_000_000);
+    const nghin = Math.floor((val % 1_000_000) / 1_000);
+    if (nghin > 0) {
+      wordFormat = `${trieu} Triệu ${nghin} Nghìn`;
+    } else {
+      wordFormat = `${trieu} Triệu`;
+    }
+  } else if (val >= 1_000) {
+    const nghin = Math.floor(val / 1_000);
+    wordFormat = `${nghin} Nghìn`;
+  }
+
+  return wordFormat ? `${standardFormat} (${wordFormat})` : standardFormat;
+});
+
+// Mở modal cập nhật
+const openEditModal = (targetId) => {
+  const targetProperty = properties.value.find(p => p._id === targetId);
+  if (!targetProperty) return;
+
+  editForm.value = {
+    _id: targetProperty._id,
+    price: targetProperty.price || 0,
+    title: targetProperty.title || '',
+    description: targetProperty.description || ''
+  };
+
+  existingImages.value = [...(targetProperty.propertyImages || [])];
+  deletedImageIds.value = [];
+  selectedImages.value = [];
+  previewImageUrls.value = [];
+  showEditModal.value = true;
+};
+
+// Đóng modal cập nhật
+const closeEditModal = () => {
+  showEditModal.value = false;
+  selectedImages.value = [];
+  previewImageUrls.value = [];
+  deletedImageIds.value = [];
+};
+
+// Gỡ 1 ảnh cũ trên bài viết
+const removeExistingImage = (imgId) => {
+  deletedImageIds.value.push(imgId);
+  existingImages.value = existingImages.value.filter(img => img._id !== imgId);
+};
+
+// Chọn bổ sung thêm các file ảnh mới (cho phép bấm chọn nhiều lần)
+const handleSelectNewImages = (event) => {
+  const files = Array.from(event.target.files);
+  if (files.length > 0) {
+    const combinedFiles = [...selectedImages.value, ...files];
+    selectedImages.value = combinedFiles;
+    previewImageUrls.value = combinedFiles.map(file => URL.createObjectURL(file));
+  }
+};
+
+// Gỡ 1 ảnh mới vừa chọn khỏi danh sách chờ upload
+const removeNewImage = (index) => {
+  selectedImages.value.splice(index, 1);
+  previewImageUrls.value.splice(index, 1);
+};
+
+// Gửi dữ liệu cập nhật (Cập nhật Giá tiền, Tiêu đề, Mô tả và Quản lý nhiều Ảnh)
+const handleUpdateProperty = async () => {
+  if (!editForm.value._id) return;
+  if (!editForm.value.price || editForm.value.price <= 0) {
+    alert("Vui lòng nhập giá bán hợp lệ");
+    return;
+  }
+  if (!editForm.value.title.trim()) {
+    alert("Vui lòng nhập tiêu đề bài đăng");
+    return;
+  }
+
+  try {
+    isUpdating.value = true;
+    const formData = new FormData();
+    formData.append('price', editForm.value.price);
+    formData.append('title', editForm.value.title);
+    formData.append('description', editForm.value.description);
+
+    // Gửi danh sách ID các ảnh cũ cần xóa khỏi CSDL
+    if (deletedImageIds.value.length > 0) {
+      formData.append('deletedImageIds', JSON.stringify(deletedImageIds.value));
+    }
+
+    // Gửi các ảnh mới cần upload thêm
+    if (selectedImages.value.length > 0) {
+      selectedImages.value.forEach(file => {
+        formData.append('images', file);
+      });
+    }
+
+    const response = await axios.put(`http://localhost:5000/api/properties/${editForm.value._id}`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    });
+
+    if (response.data.success) {
+      alert("Cập nhật bài đăng thành công!");
+      window.dispatchEvent(new CustomEvent('property-updated'));
+      closeEditModal();
+      fetchProperties();
+    }
+  } catch (error) {
+    console.error("Lỗi cập nhật bài đăng:", error);
+    alert(error.response?.data?.message || "Lỗi hệ thống khi cập nhật bài đăng");
+  } finally {
+    isUpdating.value = false;
+  }
 };
 
 // Định dạng thời gian
@@ -1062,5 +1424,394 @@ onMounted(() => {
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* ================= MODAL BẢNG CẬP NHẬT BÀI ĐĂNG ================= */
+.btn-action.edit {
+  background-color: #3b82f6;
+  color: white;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-right: 6px;
+  transition: background-color 0.2s;
+}
+
+.btn-action.edit:hover {
+  background-color: #2563eb;
+}
+
+.modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(4px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.modal-card {
+  background: #ffffff;
+  width: 100%;
+  max-width: 850px;
+  max-height: 90vh;
+  border-radius: 16px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: modalFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modalFadeIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.modal-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #f8fafc;
+}
+
+.modal-header h3 {
+  font-size: 18px;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.modal-header h3 i {
+  color: #ef4444;
+}
+
+.btn-close-modal {
+  background: none;
+  border: none;
+  font-size: 24px;
+  color: #64748b;
+  cursor: pointer;
+  line-height: 1;
+  transition: color 0.2s;
+}
+
+.btn-close-modal:hover {
+  color: #ef4444;
+}
+
+.modal-body {
+  padding: 24px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.form-section {
+  margin-bottom: 24px;
+  background: #f8fafc;
+  padding: 18px;
+  border-radius: 14px;
+  border: 1px solid #edf2f7;
+}
+
+.section-subheading {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 0 0 16px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-subheading i {
+  color: #2563eb;
+}
+
+.form-row {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.form-group {
+  flex: 1;
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.flex-2 { flex: 2; }
+.flex-1 { flex: 1; }
+
+.form-group label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.required {
+  color: #ef4444;
+}
+
+.modal-input, .modal-textarea {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 14px;
+  outline: none;
+  transition: all 0.2s;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+
+.modal-input:focus, .modal-textarea:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.price-denomination-hint {
+  font-size: 13px;
+  font-weight: 600;
+  color: #059669;
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  padding: 5px 10px;
+  border-radius: 8px;
+  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  animation: fadeIn 0.2s ease-in-out;
+}
+
+.sub-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 8px;
+}
+
+/* GALLERY & MULTI-IMAGE STYLING */
+.image-count-badge {
+  margin-left: auto;
+  font-size: 12px;
+  background-color: #e0f2fe;
+  color: #0284c7;
+  padding: 4px 12px;
+  border-radius: 14px;
+  font-weight: 600;
+}
+
+.image-group {
+  margin-bottom: 18px;
+}
+
+.new-images-group {
+  margin-top: 16px;
+}
+
+.image-grid {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.img-card-wrapper {
+  position: relative;
+  width: 105px;
+  height: 80px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.img-card-wrapper:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.img-card-wrapper .img-preview {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.btn-delete-img {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background-color: rgba(239, 68, 68, 0.88);
+  color: white;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0;
+  transition: all 0.2s;
+}
+
+.img-card-wrapper:hover .btn-delete-img {
+  opacity: 1;
+}
+
+.btn-delete-img:hover {
+  background-color: #dc2626;
+  transform: scale(1.1);
+}
+
+.thumb-badge {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  background-color: rgba(16, 185, 129, 0.9);
+  color: white;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.new-badge {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  background-color: rgba(59, 130, 246, 0.9);
+  color: white;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.new-img-wrapper {
+  border: 2px solid #3b82f6;
+}
+
+/* CUSTOM DROPZONE UI */
+.custom-dropzone {
+  display: block;
+  border: 2px dashed #cbd5e1;
+  border-radius: 12px;
+  padding: 20px;
+  background-color: #ffffff;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.custom-dropzone:hover {
+  border-color: #2563eb;
+  background-color: #f0f7ff;
+}
+
+.hidden-file-input {
+  display: none;
+}
+
+.dropzone-content {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: center;
+}
+
+.upload-icon-circle {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background-color: #eff6ff;
+  color: #2563eb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+}
+
+.dropzone-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.main-drop-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.sub-drop-text {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 18px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.btn-cancel-modal {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+  padding: 11px 22px;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-cancel-modal:hover {
+  background: #f1f5f9;
+}
+
+.btn-save-modal {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  color: #ffffff;
+  border: none;
+  padding: 11px 24px;
+  border-radius: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.25);
+  transition: all 0.2s;
+}
+
+.btn-save-modal:hover {
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  box-shadow: 0 6px 16px rgba(239, 68, 68, 0.35);
+  transform: translateY(-1px);
 }
 </style>

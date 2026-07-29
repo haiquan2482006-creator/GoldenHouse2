@@ -134,10 +134,14 @@
                 <td>{{ user.email }}</td>
                 <td>{{ user.phone_number || 'Chưa cập nhật' }}</td>
                 <td>
-                  <span v-if="isUserLocked(user)" class="status-badge danger">
-                    Đã khóa đến: {{ formatTime(user.lockUntil) }}
+                  <span v-if="isUserLocked(user)" class="status-badge danger" :title="'Khóa đến: ' + formatTime(user.lockUntil)">
+                    <i class="fa-solid fa-clock" style="margin-right: 4px;"></i>
+                    Đã khóa (Còn {{ getRemainingLockTime(user.lockUntil) }})
                   </span>
-                  <span v-else class="status-badge success">Hoạt động</span>
+                  <span v-else class="status-badge success">
+                    <i class="fa-solid fa-circle-check" style="margin-right: 4px;"></i>
+                    Hoạt động
+                  </span>
                 </td>
                 <td>
                   <button @click="openLockModal(user)" class="btn-action lock">Khóa tạm thời</button>
@@ -190,7 +194,7 @@
     </div>
 
     <!-- MODAL ĐIỀN LÝ DO XÓA BÀI ĐĂNG (Dành cho ADMIN) -->
-    <div v-if="showDeleteReasonModal" class="modal-overlay">
+    <div v-if="showDeleteReasonModal" class="modal-overlay top-modal-overlay">
       <div class="modal-content fade-in">
         <h3 class="modal-title">Xóa bài đăng bất động sản</h3>
         <p class="modal-subtitle">Vui lòng điền lý do xóa bài đăng này để thông báo đến người đăng tin.</p>
@@ -294,6 +298,7 @@
                     <th>Giá</th>
                     <th>Diện tích</th>
                     <th>Trạng thái</th>
+                    <th>Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -311,6 +316,24 @@
                         {{ prop.status }}
                       </span>
                     </td>
+                    <td>
+                      <button 
+                        v-if="prop.status !== 'Đã xóa'" 
+                        @click="triggerDeletePost(prop._id)" 
+                        class="btn-action delete"
+                        title="Xóa bài đăng này"
+                      >
+                        <i class="fa-solid fa-trash-can" style="margin-right: 4px;"></i> Xóa bài đăng
+                      </button>
+                      <button 
+                        v-else 
+                        @click="restorePost(prop._id)" 
+                        class="btn-action approve"
+                        title="Khôi phục bài đăng này về Đang Mở Bán"
+                      >
+                        <i class="fa-solid fa-rotate-left" style="margin-right: 4px;"></i> Khôi phục
+                      </button>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -326,11 +349,15 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import axios from 'axios';
 
 const router = useRouter();
+
+// Biến thời gian thực để kích hoạt đếm ngược tự động theo từng giây
+const nowTimestamp = ref(Date.now());
+let countdownTimer = null;
 
 // 1. Sidebar Collapsed State
 const isSidebarCollapsed = ref(false);
@@ -393,6 +420,7 @@ const approvePost = async (id) => {
       if (response.data.success) {
         alert("Đã phê duyệt bài đăng thành công!");
         fetchProperties();
+        window.dispatchEvent(new CustomEvent('property-updated'));
       }
     } catch (error) {
       alert("Lỗi phê duyệt bài đăng");
@@ -435,6 +463,24 @@ const executeDeletePost = async (id, reason) => {
   }
 };
 
+// Gọi API khôi phục bài đăng đã bị xóa về trạng thái Đang Mở Bán
+const restorePost = async (id) => {
+  if (confirm("Bạn có chắc chắn muốn khôi phục bài đăng này về trạng thái 'Đang Mở Bán'?")) {
+    try {
+      const response = await axios.put(`http://localhost:5000/api/properties/${id}/status`, {
+        status: 'Đang Mở Bán'
+      });
+      if (response.data.success) {
+        alert("Đã khôi phục bài đăng thành công!");
+        fetchProperties();
+      }
+    } catch (error) {
+      alert("Lỗi khôi phục bài đăng");
+      console.error(error);
+    }
+  }
+};
+
 const closeDeleteReasonModal = () => {
   showDeleteReasonModal.value = false;
   selectedPostForDelete.value = null;
@@ -455,9 +501,31 @@ const searchUsers = async () => {
   }
 };
 
-// Kiểm tra user có đang bị khóa hay không
+// Kiểm tra user có đang bị khóa hay không dựa trên mốc thời gian thực hiện tại
 const isUserLocked = (user) => {
-  return user.isLocked && user.lockUntil && new Date(user.lockUntil) > new Date();
+  if (!user || !user.isLocked || !user.lockUntil) return false;
+  return new Date(user.lockUntil).getTime() > nowTimestamp.value;
+};
+
+// Tính toán thời gian đếm ngược còn lại của tài khoản bị khóa
+const getRemainingLockTime = (lockUntil) => {
+  if (!lockUntil) return '';
+  const targetTime = new Date(lockUntil).getTime();
+  const diffMs = targetTime - nowTimestamp.value;
+  
+  if (diffMs <= 0) return '00:00';
+  
+  const totalSeconds = Math.floor(diffMs / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  
+  const pad = (num) => String(num).padStart(2, '0');
+  
+  if (hours > 0) {
+    return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+  }
+  return `${pad(minutes)}:${pad(seconds)}`;
 };
 
 // Định dạng thời gian
@@ -571,6 +639,15 @@ onMounted(() => {
     return;
   }
   fetchProperties();
+
+  // Kích hoạt bộ đếm ngược chạy mỗi giây
+  countdownTimer = setInterval(() => {
+    nowTimestamp.value = Date.now();
+  }, 1000);
+});
+
+onUnmounted(() => {
+  if (countdownTimer) clearInterval(countdownTimer);
 });
 </script>
 
@@ -910,6 +987,10 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   z-index: 1000;
+}
+
+.modal-overlay.top-modal-overlay {
+  z-index: 2000;
 }
 
 .modal-content {

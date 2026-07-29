@@ -1,3 +1,74 @@
+<script setup>
+import { ref } from 'vue';
+import { toast } from 'vue3-toastify';
+import 'vue3-toastify/dist/index.css';
+
+const props = defineProps({
+  property: { type: Object, required: true },
+  propertyId: { type: String, required: true },
+  contacts: { type: Array, default: () => [] }
+});
+
+defineEmits(['goBack']);
+
+const activeImageIndex = ref(0);
+
+const formatPrice = (price) => {
+  if (!price) return 'Liên hệ';
+  if (price >= 1000000000) {
+    return (price / 1000000000).toFixed(1) + ' Tỷ';
+  } else if (price >= 1000000) {
+    return (price / 1000000).toFixed(0) + ' Triệu';
+  }
+  return price.toLocaleString('vi-VN') + ' VNĐ';
+};
+
+const formatDate = (dateStr) => {
+  if (!dateStr) return '';
+  return new Date(dateStr).toLocaleDateString('vi-VN');
+};
+
+const formatTime = (timeStr) => {
+  if (!timeStr) return '';
+  return new Date(timeStr).toLocaleString('vi-VN');
+};
+
+const isCopied = ref(false);
+
+// Hàm xử lý sao chép liên kết
+const copyLink = async () => {
+  try {
+    // Lấy đường link hiện tại của trang web
+    const currentUrl = window.location.href; 
+    
+    // Yêu cầu trình duyệt lưu link vào bộ nhớ tạm (Clipboard)
+    await navigator.clipboard.writeText(currentUrl);
+
+    // Bắn thông báo thành công màu xanh lá cực đẹp
+    toast.success("Đã sao chép liên kết!", {
+      autoClose: 2000,
+      position: 'top-right',
+      theme: 'colored'
+    });
+
+    // Đổi icon + chữ tạm thời
+    isCopied.value = true;
+    setTimeout(() => {
+      isCopied.value = false;
+    }, 2000);
+
+  } catch (err) {
+    // Phòng hờ trường hợp trình duyệt cũ không hỗ trợ
+    toast.error("Không thể sao chép liên kết. Vui lòng thử lại!", {
+      autoClose: 3000,
+      position: 'top-right',
+      theme: 'colored'
+    });
+  }
+};
+</script>
+
+
 <template>
   <div class="property-detail-page">
     <header class="detail-header">
@@ -8,6 +79,10 @@
         <span class="property-code">Mã tin: #{{ propertyId.substring(propertyId.length - 6).toUpperCase() }}</span>
       </div>
       <div class="header-right">
+        <button class="btn-share" @click="copyLink" title="Chia sẻ dự án này">
+          <i :class="isCopied ? 'fa-solid fa-check' : 'fa-solid fa-link'"></i>
+        </button>
+
         <span class="status-badge" :class="property?.status === 'Chờ phê duyệt' ? 'warning' : 'success'">
           {{ property?.status || 'Chờ phê duyệt' }}
         </span>
@@ -133,41 +208,17 @@
   </div>
 </template>
 
-<script setup>
-import { ref } from 'vue';
 
-const props = defineProps({
-  property: { type: Object, required: true },
-  propertyId: { type: String, required: true },
-  contacts: { type: Array, default: () => [] }
-});
-
-defineEmits(['goBack']);
-
-const activeImageIndex = ref(0);
-
-const formatPrice = (price) => {
-  if (!price) return 'Liên hệ';
-  if (price >= 1000000000) {
-    return (price / 1000000000).toFixed(1) + ' Tỷ';
-  } else if (price >= 1000000) {
-    return (price / 1000000).toFixed(0) + ' Triệu';
-  }
-  return price.toLocaleString('vi-VN') + ' VNĐ';
-};
-
-const formatDate = (dateStr) => {
-  if (!dateStr) return '';
-  return new Date(dateStr).toLocaleDateString('vi-VN');
-};
-
-const formatTime = (timeStr) => {
-  if (!timeStr) return '';
-  return new Date(timeStr).toLocaleString('vi-VN');
-};
-</script>
 
 <style scoped>
+.btn-share{
+  border: none;              /* Xóa viền đen bao quanh */
+  background: transparent;   /* Xóa màu nền xám mặc định, làm cho nút trong suốt */
+  outline: none;             /* Xóa cái viền màu xanh/đen mờ hiện ra khi bạn click chuột vào */
+  cursor: pointer;           /* Biến con trỏ chuột thành hình bàn tay khi di chuột qua */
+  padding-right: 10px;
+}
+
 .property-detail-page {
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
   background-color: #f8fafc;

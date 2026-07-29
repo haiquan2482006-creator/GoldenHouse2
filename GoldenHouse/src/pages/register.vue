@@ -113,7 +113,7 @@ const handleRegister = async () => {
         <div class="input_group">
           <p><b>Tên đăng nhập </b></p>
           <div class="input_wrapper">
-            <input class="from_input" type="text" placeholder="Tên đăng nhập" v-model="username" required>
+            <input class="from_input" type="text" placeholder="Tên đăng nhập" v-model="username" autocomplete="username" required>
             <i class="fa-solid fa-user"></i>
           </div>
         </div>
@@ -121,7 +121,7 @@ const handleRegister = async () => {
         <div class="input_group">
           <p><b>Tên tài khoản </b></p>
           <div class="input_wrapper">
-            <input class="from_input" type="text" placeholder="Tên tài khoản " v-model="name" required>
+            <input class="from_input" type="text" placeholder="Tên tài khoản " v-model="name" autocomplete="name" required>
             <i class="fa-solid fa-user"></i>
           </div>
         </div>
@@ -129,7 +129,7 @@ const handleRegister = async () => {
         <div class="input_group">
           <p><b>Mật khẩu</b></p>
           <div class="input_wrapper">
-            <input class="from_input" :type="isShowPass ? 'text' : 'password'" placeholder="Mật khẩu" v-model="password" required>
+            <input class="from_input" :type="isShowPass ? 'text' : 'password'" placeholder="Mật khẩu" v-model="password" autocomplete="new-password" required>
             <i class="fa-solid cursor-pointer" :class="isShowPass ? 'fa-eye-slash' : 'fa-eye'" @click="isShowPass = !isShowPass"></i>
           </div>
         </div>
@@ -137,7 +137,7 @@ const handleRegister = async () => {
         <div class="input_group">
           <p><b>Nhập lại mật khẩu</b></p>
           <div class="input_wrapper">
-            <input class="from_input" :type="isShowConfirmPass ? 'text' : 'password'" placeholder="Nhập lại mật khẩu" v-model="confirmPassword" required>
+            <input class="from_input" :type="isShowConfirmPass ? 'text' : 'password'" placeholder="Nhập lại mật khẩu" v-model="confirmPassword" autocomplete="new-password" required>
             <i class="fa-solid cursor-pointer" :class="isShowConfirmPass ? 'fa-eye-slash' : 'fa-eye'" @click="isShowConfirmPass = !isShowConfirmPass"></i>
           </div>
         </div>

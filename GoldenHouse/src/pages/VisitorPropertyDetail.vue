@@ -1,3 +1,166 @@
+<script setup>
+import { ref, onMounted, onUnmounted } from 'vue';
+import axios from 'axios';
+import { toast } from 'vue3-toastify';
+import 'vue3-toastify/dist/index.css';
+import { checkUserLockAndNotify } from '../utils/userLock';
+
+const props = defineProps({
+  property: { type: Object, required: true },
+  propertyId: { type: String, required: true }
+});
+
+defineEmits(['goBack']);
+
+const activeImageIndex = ref(0);
+
+// Lấy user đăng nhập để prefill nếu có
+const storedUser = localStorage.getItem('user');
+const loggedInUser = storedUser ? JSON.parse(storedUser) : null;
+
+// Favorite handling
+const favorites = ref([]);
+
+const getFavKey = () => {
+  const storedUser = localStorage.getItem('user');
+  if (storedUser) {
+    try {
+      const u = JSON.parse(storedUser);
+      if (u && (u._id || u.username)) return `favorites_${u._id || u.username}`;
+    } catch (e) {}
+  }
+  return 'favorites_guest';
+};
+
+const loadFavorites = () => {
+  const key = getFavKey();
+  const saved = localStorage.getItem(key);
+  favorites.value = saved ? JSON.parse(saved) : [];
+};
+
+const isPropertyFavorited = (id) => {
+  return favorites.value.some(fav => fav._id === id);
+};
+
+const toggleFavoriteProperty = (item) => {
+  const storedUser = localStorage.getItem('user');
+  if (!storedUser) {
+    alert("Vui lòng đăng nhập để sử dụng chức năng yêu thích!");
+    window.location.href = '/login';
+    return;
+  }
+
+  // Kiểm tra tài khoản có bị khóa tạm thời hay không
+  try {
+    const userObj = JSON.parse(storedUser);
+    if (checkUserLockAndNotify(userObj, 'thực hiện yêu thích dự án')) {
+      return; // Bị khóa -> Chặn hành động
+    }
+  } catch (e) {}
+  const key = getFavKey();
+  const isFav = isPropertyFavorited(item._id);
+  if (isFav) {
+    favorites.value = favorites.value.filter(fav => fav._id !== item._id);
+  } else {
+    const favItem = typeof item === 'object' ? { ...item, favoritedAt: new Date().toISOString() } : item;
+    favorites.value.push(favItem);
+  }
+  localStorage.setItem(key, JSON.stringify(favorites.value));
+  window.dispatchEvent(new CustomEvent('favorites-updated', { detail: { id: item._id, isFavorited: !isFav } }));
+};
+
+const isCopied = ref(false);
+
+// Hàm xử lý sao chép liên kết
+const copyLink = async () => {
+  try {
+    // Lấy đường link hiện tại của trang web
+    const currentUrl = window.location.href; 
+    
+    // Yêu cầu trình duyệt lưu link vào bộ nhớ tạm (Clipboard)
+    await navigator.clipboard.writeText(currentUrl);
+
+    // Bắn thông báo thành công màu xanh lá cực đẹp
+    toast.success("Đã sao chép liên kết!", {
+      autoClose: 2000,
+      position: 'top-right',
+      theme: 'colored'
+    });
+
+    // Đổi icon + chữ tạm thời
+    isCopied.value = true;
+    setTimeout(() => {
+      isCopied.value = false;
+    }, 2000);
+
+  } catch (err) {
+    // Phòng hờ trường hợp trình duyệt cũ không hỗ trợ
+    toast.error("Không thể sao chép liên kết. Vui lòng thử lại!", {
+      autoClose: 3000,
+      position: 'top-right',
+      theme: 'colored'
+    });
+  }
+};
+
+onMounted(() => {
+  loadFavorites();
+  window.addEventListener('favorites-updated', loadFavorites);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('favorites-updated', loadFavorites);
+});
+
+const interestForm = ref({
+  name: loggedInUser?.name || '',
+  phone: loggedInUser?.phone_number || '',
+  email: loggedInUser?.email || '',
+  message: ''
+});
+
+const formatPrice = (price) => {
+  if (!price) return 'Liên hệ';
+  if (price >= 1000000000) {
+    return (price / 1000000000).toFixed(1) + ' Tỷ';
+  } else if (price >= 1000000) {
+    return (price / 1000000).toFixed(0) + ' Triệu';
+  }
+  return price.toLocaleString('vi-VN') + ' VNĐ';
+};
+
+const formatDate = (dateStr) => {
+  if (!dateStr) return '';
+  return new Date(dateStr).toLocaleDateString('vi-VN');
+};
+
+const submitInterest = async () => {
+  if (!loggedInUser) {
+    alert("Bạn cần đăng nhập để gửi thông tin liên hệ!");
+    window.location.href = '/login';
+    return;
+  }
+  try {
+    const payload = {
+      property_id: props.propertyId,
+      sender_name: interestForm.value.name,
+      sender_phone: interestForm.value.phone,
+      sender_email: interestForm.value.email,
+      message: interestForm.value.message
+    };
+    const response = await axios.post('http://localhost:5000/api/contacts', payload);
+    if (response.data.success) {
+      alert("Bạn đã gửi thông tin quan tâm thành công đến người bán!");
+      interestForm.value.message = '';
+    }
+  } catch (error) {
+    console.error("Lỗi gửi liên hệ:", error);
+    alert(error.response?.data?.message || "Lỗi gửi thông tin quan tâm");
+  }
+};
+</script>
+
+
 <template>
   <div class="property-detail-page">
     <header class="detail-header">
@@ -8,10 +171,16 @@
         <span class="property-code">Mã tin: #{{ propertyId.substring(propertyId.length - 6).toUpperCase() }}</span>
       </div>
       <div class="header-right" style="display: flex; align-items: center; gap: 15px;">
+        <button class="btn-share" @click="copyLink" title="Chia sẻ dự án này">
+          <i :class="isCopied ? 'fa-solid fa-check' : 'fa-solid fa-link'"></i>
+          <span>{{ isCopied ? 'Đã sao chép' : 'Sao chép liên kết' }}</span>
+        </button>
+
         <button class="btn-favorite-detail" :class="{ favorited: isPropertyFavorited(property._id) }" @click="toggleFavoriteProperty(property)">
           <i class="fa-solid fa-heart"></i>
           <span>{{ isPropertyFavorited(property._id) ? 'Đã yêu thích' : 'Lưu yêu thích' }}</span>
         </button>
+
         <span class="status-badge" :class="property?.status === 'Chờ phê duyệt' ? 'warning' : 'success'">
           {{ property?.status || 'Chờ phê duyệt' }}
         </span>
@@ -186,108 +355,7 @@
   </div>
 </template>
 
-<script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
-import axios from 'axios';
 
-const props = defineProps({
-  property: { type: Object, required: true },
-  propertyId: { type: String, required: true }
-});
-
-defineEmits(['goBack']);
-
-const activeImageIndex = ref(0);
-
-// Lấy user đăng nhập để prefill nếu có
-const storedUser = localStorage.getItem('user');
-const loggedInUser = storedUser ? JSON.parse(storedUser) : null;
-
-// Favorite handling
-const favorites = ref([]);
-
-const loadFavorites = () => {
-  const saved = localStorage.getItem('favorites');
-  favorites.value = saved ? JSON.parse(saved) : [];
-};
-
-const isPropertyFavorited = (id) => {
-  return favorites.value.some(fav => fav._id === id);
-};
-
-const toggleFavoriteProperty = (item) => {
-  const storedUser = localStorage.getItem('user');
-  if (!storedUser) {
-    alert("Vui lòng đăng nhập để sử dụng chức năng yêu thích!");
-    window.location.href = '/login';
-    return;
-  }
-  const isFav = isPropertyFavorited(item._id);
-  if (isFav) {
-    favorites.value = favorites.value.filter(fav => fav._id !== item._id);
-  } else {
-    favorites.value.push(item);
-  }
-  localStorage.setItem('favorites', JSON.stringify(favorites.value));
-  window.dispatchEvent(new CustomEvent('favorites-updated', { detail: { id: item._id, isFavorited: !isFav } }));
-};
-
-onMounted(() => {
-  loadFavorites();
-  window.addEventListener('favorites-updated', loadFavorites);
-});
-
-onUnmounted(() => {
-  window.removeEventListener('favorites-updated', loadFavorites);
-});
-
-const interestForm = ref({
-  name: loggedInUser?.name || '',
-  phone: loggedInUser?.phone_number || '',
-  email: loggedInUser?.email || '',
-  message: ''
-});
-
-const formatPrice = (price) => {
-  if (!price) return 'Liên hệ';
-  if (price >= 1000000000) {
-    return (price / 1000000000).toFixed(1) + ' Tỷ';
-  } else if (price >= 1000000) {
-    return (price / 1000000).toFixed(0) + ' Triệu';
-  }
-  return price.toLocaleString('vi-VN') + ' VNĐ';
-};
-
-const formatDate = (dateStr) => {
-  if (!dateStr) return '';
-  return new Date(dateStr).toLocaleDateString('vi-VN');
-};
-
-const submitInterest = async () => {
-  if (!loggedInUser) {
-    alert("Bạn cần đăng nhập để gửi thông tin liên hệ!");
-    window.location.href = '/login';
-    return;
-  }
-  try {
-    const payload = {
-      property_id: props.propertyId,
-      sender_name: interestForm.value.name,
-      sender_phone: interestForm.value.phone,
-      sender_email: interestForm.value.email,
-      message: interestForm.value.message
-    };
-    const response = await axios.post('http://localhost:5000/api/contacts', payload);
-    if (response.data.success) {
-      alert("Bạn đã gửi thông tin quan tâm thành công đến người bán!");
-      interestForm.value.message = '';
-    }
-  } catch (error) {
-    console.error("Lỗi gửi liên hệ:", error);
-    alert(error.response?.data?.message || "Lỗi gửi thông tin quan tâm");
-  }
-};
-</script>
 
 <style scoped>
 .property-detail-page {
@@ -696,6 +764,35 @@ const submitInterest = async () => {
 }
 .btn-submit-interest:hover {
   background-color: #dc2626;
+}
+
+.btn-share {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 6px;
+  padding: 8px 16px;
+  background-color: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-share i {
+  padding-right: 0; /* xóa padding-right: 30px cũ */
+}
+
+.btn-share:hover {
+  background-color: #e2e8f0;
+}
+
+.btn-share.copied {
+  background-color: #d1fae5;
+  border-color: #6ee7b7;
+  color: #059669;
 }
 
 .btn-favorite-detail {

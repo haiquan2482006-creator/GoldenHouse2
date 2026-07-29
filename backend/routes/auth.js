@@ -47,10 +47,17 @@ router.post('/login', async (req, res) => {
             message: "Đăng nhập thành công", 
             user: { 
                 _id: user._id,
-                name: user.name, 
+                name: user.name || user.full_name, 
+                full_name: user.full_name,
                 role: user.role,
                 email: user.email,
-                username: user.username
+                username: user.username,
+                phone_number: user.phone_number || user.Phonenumber || '',
+                avatarUrl: user.avatarUrl || '',
+                dob: user.dob || '',
+                gender: user.gender || '',
+                address: user.address || '',
+                created_at: user.created_at || user.createdAt || ''
             } 
         });
         

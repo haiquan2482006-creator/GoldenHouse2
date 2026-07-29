@@ -9,7 +9,9 @@ router.get('/', async (req, res) => {
         if (!user_id) {
             return res.status(400).json({ success: false, message: 'Thiếu user_id' });
         }
-        const notifications = await Notification.find({ user_id }).sort({ created_at: -1 });
+        const notifications = await Notification.find({ user_id })
+            .populate({ path: 'property_id', select: 'title user_id status' })
+            .sort({ created_at: -1 });
         res.json({ success: true, data: notifications });
     } catch (error) {
         console.error("Lỗi lấy thông báo:", error);

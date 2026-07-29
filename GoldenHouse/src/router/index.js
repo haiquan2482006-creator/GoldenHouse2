@@ -10,6 +10,8 @@ const routes = [
   { path: '/AdminDashboard', component: () => import('../pages/AdminDashboard.vue'), meta: { requiresAuth: true } },
   { path: '/property/:id', component: () => import('../pages/PropertyDetail.vue') },
   { path: '/for-rent', component: () => import('../pages/Forrent.vue') },
+  { path: '/profilesetup', component: () => import('../pages/Profilesetup.vue') },
+  { path: '/changepassword', component: () => import('../pages/Changepassword.vue') }
 ];
 
 const router = createRouter({

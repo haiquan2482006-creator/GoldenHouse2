@@ -3,7 +3,12 @@
 </template>
 
 <script setup>
-// Không cần code gì ở đây trong giai đoạn này
+import { onMounted } from 'vue';
+import { initGlobalLockInterceptor } from './utils/userLock';
+
+onMounted(() => {
+  initGlobalLockInterceptor();
+});
 </script>
 
 <style>

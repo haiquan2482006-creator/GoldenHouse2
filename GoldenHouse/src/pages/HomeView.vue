@@ -2,6 +2,7 @@
 import { ref, onMounted , onUnmounted , computed , nextTick } from 'vue';
 import axios from 'axios';
 import { useRouter } from 'vue-router';
+import { checkUserLockAndNotify } from '../utils/userLock';
 import AOS from 'aos';
 import 'aos/dist/aos.css' //animation
 import Navbar from '../components/Navbar.vue';
@@ -205,8 +206,20 @@ const fetchNews = async () => {
 
 const favorites = ref([]);
 
+const getFavKey = () => {
+  const storedUser = localStorage.getItem('user');
+  if (storedUser) {
+    try {
+      const u = JSON.parse(storedUser);
+      if (u && (u._id || u.username)) return `favorites_${u._id || u.username}`;
+    } catch (e) {}
+  }
+  return 'favorites_guest';
+};
+
 const loadFavorites = () => {
-  const saved = localStorage.getItem('favorites');
+  const key = getFavKey();
+  const saved = localStorage.getItem(key);
   favorites.value = saved ? JSON.parse(saved) : [];
 };
 
@@ -221,13 +234,23 @@ const toggleFavoriteProperty = (item) => {
     router.push('/login');
     return;
   }
+
+  // Kiểm tra tài khoản có bị khóa tạm thời hay không
+  try {
+    const userObj = JSON.parse(storedUser);
+    if (checkUserLockAndNotify(userObj, 'thực hiện yêu thích dự án')) {
+      return; // Bị khóa -> Chặn hành động
+    }
+  } catch (e) {}
+  const key = getFavKey();
   const isFav = isPropertyFavorited(item._id);
   if (isFav) {
     favorites.value = favorites.value.filter(fav => fav._id !== item._id);
   } else {
-    favorites.value.push(item);
+    const favItem = typeof item === 'object' ? { ...item, favoritedAt: new Date().toISOString() } : item;
+    favorites.value.push(favItem);
   }
-  localStorage.setItem('favorites', JSON.stringify(favorites.value));
+  localStorage.setItem(key, JSON.stringify(favorites.value));
   window.dispatchEvent(new CustomEvent('favorites-updated', { detail: { id: item._id, isFavorited: !isFav } }));
 };
 
@@ -243,7 +266,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="main">
+  <div class="main light-theme-bg">
     <Navbar/>
     
     <!-- Hero Slider -->
@@ -251,13 +274,13 @@ onUnmounted(() => {
       <div class="slider-container">
         <div class="slides-wrapper" :style="{ transform: `translateX(-${currentIndex * 100}%)` }">
           <div v-for="(img, index) in images" :key="index" class="slide">
-              <div class="overlay"></div> <!-- Thêm overlay tối nhẹ để hình ảnh sang hơn -->
+              <div class="overlay"></div> <!-- Overlay mượt mà -->
               <img :src="img.src" :alt="img.alt" />
           </div>
         </div>
 
-        <button class="nav-btn prev" @click="prevSlide"><i class="fa-solid fa-chevron-left"></i></button>
-        <button class="nav-btn next" @click="nextSlide"><i class="fa-solid fa-chevron-right"></i></button>
+        <button class="nav-btn prev" @click="prevSlide" aria-label="Previous Slide"><i class="fa-solid fa-chevron-left"></i></button>
+        <button class="nav-btn next" @click="nextSlide" aria-label="Next Slide"><i class="fa-solid fa-chevron-right"></i></button>
       </div>
     </main>
 
@@ -293,7 +316,7 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <!-- Bất động sản nổi bật -->
+    <!-- Bất động sản nổi bật (Màu trắng tinh tế) -->
     <section class="featured-projects">
         <div class="container">
             <div class="product-title" data-aos="fade-up">
@@ -444,13 +467,25 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-/* Biến màu sắc toàn cục */
-* {
+/* Modern Light Hybrid Color Tokens */
+:root, * {
   --primary-gold: #e5c158;
-  --dark-text: #2F2F2F;
-  --light-bg: #f8f9fa;
-  --danger-red: #ef4444;
   --hover-gold: #d4af37;
+  --gold-glow: rgba(229, 193, 88, 0.25);
+  --dark-slate: #0f172a;
+  --text-dark: #1e293b;
+  --text-muted: #64748b;
+  --light-bg: #f8fafc;
+  --white-card: #ffffff;
+  --border-color: #e2e8f0;
+  --danger-red: #ef4444;
+}
+
+.main.light-theme-bg {
+  background-color: var(--light-bg);
+  color: var(--text-dark);
+  min-height: 100vh;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 }
 
 /* ================= HERO SLIDER ================= */
@@ -460,7 +495,7 @@ onUnmounted(() => {
   height: 65vh; 
   min-height: 500px;
   overflow: hidden; 
-  margin-top: 70px;
+  margin-top: 72px;
 }
 
 .slides-wrapper {
@@ -479,7 +514,7 @@ onUnmounted(() => {
 .slide .overlay {
   position: absolute;
   top: 0; left: 0; right: 0; bottom: 0;
-  background: linear-gradient(to bottom, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.4) 100%);
+  background: linear-gradient(to bottom, rgba(15, 23, 42, 0.2) 0%, rgba(15, 23, 42, 0.6) 100%);
   z-index: 1;
 }
 
@@ -493,12 +528,13 @@ onUnmounted(() => {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  background: rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(8px);
-  color: white;
+  background: rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.4);
-  width: 45px;
-  height: 45px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   cursor: pointer;
   z-index: 10;
@@ -506,39 +542,42 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   font-size: 16px;
-  transition: all 0.3s ease;
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
 }
 
 .nav-btn:hover {
   background: var(--primary-gold);
   border-color: var(--primary-gold);
+  color: var(--dark-slate);
   transform: translateY(-50%) scale(1.1);
+  box-shadow: 0 6px 20px var(--gold-glow);
 }
 
 .next { right: 30px; }
 .prev { left: 30px; }
 
 
-/* ================= SEARCH SECTION (ĐÃ ĐƯỢC CHỈNH SỬA) ================= */
+/* ================= SEARCH SECTION (LIGHT ELEVATED CARD) ================= */
 .search-section {
   position: relative;
   z-index: 20;
-  margin-top: 40px; /* Đẩy xuống dưới slider */
-  margin-bottom: 10px; /* Tạo khoảng cách với phần bên dưới */
+  margin-top: -50px; 
+  margin-bottom: 30px;
   display: flex;
   justify-content: center;
+  padding: 0 15px;
 }
 
 .search-box {
   background: #ffffff;
-  padding: 15px 20px;
-  border-radius: 12px;
+  padding: 20px 24px;
+  border-radius: 16px;
   width: 100%;
-  max-width: 1000px;
+  max-width: 1100px;
   margin: 0 auto;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.08);
-  /* Chỉnh viền ngoài cùng của box đậm hơn một chút */
-  border: 1px solid #cbd5e1; 
+  box-shadow: 0 15px 40px -10px rgba(15, 23, 42, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  border: 1px solid var(--border-color); 
 }
 
 .search-form {
@@ -564,39 +603,38 @@ onUnmounted(() => {
 
 .search-icon {
   position: absolute;
-  left: 15px;
+  left: 16px;
   top: 50%;
   transform: translateY(-50%);
-  color: #888;
+  color: #94a3b8;
+  font-size: 15px;
 }
 
 .search-form .search-input {
   width: 100%;
   height: 48px;
-  /* Viền các ô nhập liệu được làm đậm hơn (từ #e2e8f0 sang #94a3b8) */
-  border: 1px solid #94a3b8; 
-  border-radius: 8px;
-  padding: 0 15px;
-  font-size: 15px;
-  transition: all 0.3s ease;
+  border: 1px solid #cbd5e1; 
+  border-radius: 10px;
+  padding: 0 16px;
+  font-size: 14.5px;
+  transition: all 0.25s ease;
   background: #f8fafc;
-  color: #334155;
+  color: var(--text-dark);
 }
 
 .search-input-wrapper .search-input {
-  padding-left: 40px;
+  padding-left: 42px;
 }
 
 .search-form .search-input:hover {
-  background-color: #fff;
-  /* Đổi màu viền đậm hơn khi rê chuột vào */
-  border-color: #64748b; 
+  background: #ffffff;
+  border-color: #94a3b8; 
 }
 
 .search-input:focus {
-  background: #fff;
+  background: #ffffff;
   border: 1px solid var(--primary-gold);
-  box-shadow: 0 0 0 3px rgba(229, 193, 88, 0.2);
+  box-shadow: 0 0 0 3px var(--gold-glow);
   outline: none;
 }
 
@@ -606,67 +644,67 @@ onUnmounted(() => {
 
 .btn-search {
   height: 48px;
-  padding: 0 25px;
-  border-radius: 8px;
-  background-color: var(--primary-gold);
-  color: #fff;
-  font-weight: 600;
+  padding: 0 28px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--primary-gold), var(--hover-gold));
+  color: var(--dark-slate);
+  font-weight: 700;
   font-size: 15px;
   border: none;
   cursor: pointer;
   display: flex;
   align-items: center;
   gap: 8px;
-  transition: all 0.3s ease;
+  transition: all 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+  box-shadow: 0 4px 15px rgba(229, 193, 88, 0.3);
 }
 
 .btn-search:hover {
-  background-color: var(--hover-gold);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(229, 193, 88, 0.4);
+  box-shadow: 0 8px 22px rgba(229, 193, 88, 0.45);
 }
 
 .btn-reset {
   height: 48px;
   padding: 0 20px;
-  background-color: #f1f5f9;
-  /* Chỉnh viền nút làm mới đậm tương đương các ô nhập */
-  border: 1px solid #94a3b8; 
-  border-radius: 8px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1; 
+  border-radius: 10px;
   cursor: pointer;
-  font-weight: 500;
-  color: #64748b;
+  font-weight: 600;
+  color: var(--text-muted);
   display: flex;
   align-items: center;
   gap: 8px;
-  transition: all 0.3s ease;
+  transition: all 0.25s ease;
 }
 
 .btn-reset:hover {
-  background-color: #e2e8f0;
-  color: #0f172a;
+  background: #e2e8f0;
+  color: var(--dark-slate);
 }
 
 
 /* ================= CHUNG CHO SECTION ================= */
 .container {
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 0 15px;
+  padding: 0 20px;
 }
 
 .product-title {
   text-align: center;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
   padding-top: 50px;
 }
 
 .section-title {
   font-size: 32px;
-  color: var(--dark-text);
+  color: var(--dark-slate);
   font-weight: 800;
   position: relative;
   display: inline-block;
+  letter-spacing: 0.5px;
 }
 
 .section-title::after {
@@ -677,45 +715,46 @@ onUnmounted(() => {
   transform: translateX(-50%);
   width: 60px;
   height: 4px;
-  background: var(--primary-gold);
+  background: linear-gradient(90deg, var(--primary-gold), var(--hover-gold));
   border-radius: 2px;
 }
 
 .section-subtitle {
   text-align: center;
-  color: #64748b;
+  color: var(--text-muted);
   margin-bottom: 40px;
-  font-size: 16px;
+  font-size: 15.5px;
 }
 
 
-/* ================= FEATURED PROJECTS (LƯỚI SẢN PHẨM) ================= */
+/* ================= FEATURED PROJECTS (NỀN TRẮNG TINH TẾ) ================= */
 .featured-projects {
-  background-color: var(--light-bg);
-  padding-bottom: 60px;
+  background-color: #ffffff;
+  padding-bottom: 70px;
+  border-bottom: 1px solid #f1f5f9;
 }
 
 .project-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 30px;
+  gap: 28px;
 }
 
 .project-card {
-  background: white;
-  border-radius: 12px;
+  background: #ffffff;
+  border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 4px 15px rgba(0,0,0,0.05);
-  transition: all 0.4s ease;
-  border: 1px solid #f1f5f9;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  transition: all 0.35s cubic-bezier(0.165, 0.84, 0.44, 1);
+  border: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
 }
 
 .project-card:hover {
-  transform: translateY(-8px); 
-  box-shadow: 0 15px 30px rgba(0,0,0,0.1);
-  border-color: #e2e8f0;
+  transform: translateY(-6px); 
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+  border-color: #cbd5e1;
 }
 
 .card-image {
@@ -733,29 +772,29 @@ onUnmounted(() => {
 }
 
 .project-card:hover .card-image img {
-  transform: scale(1.05);
+  transform: scale(1.06);
 }
 
 .badge-vip {
   position: absolute;
-  top: 15px;
-  right: 15px;
-  background-color: #ef4444;
+  top: 14px;
+  right: 14px;
+  background: linear-gradient(135deg, #ef4444, #dc2626);
   color: white;
-  padding: 6px 12px;
+  padding: 5px 12px;
   font-size: 11px;
-  font-weight: bold;
+  font-weight: 800;
   border-radius: 20px;
-  box-shadow: 0 2px 10px rgba(239, 68, 68, 0.4);
-  letter-spacing: 1px;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+  letter-spacing: 0.5px;
 }
 
 .favorite-heart-btn {
   position: absolute;
-  top: 15px;
-  left: 15px;
-  background: rgba(255, 255, 255, 0.8);
-  border: none;
+  top: 14px;
+  left: 14px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(0, 0, 0, 0.08);
   color: #94a3b8;
   width: 36px;
   height: 36px;
@@ -765,21 +804,23 @@ onUnmounted(() => {
   justify-content: center;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   z-index: 5;
-  font-size: 16px;
+  font-size: 15px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 .favorite-heart-btn:hover {
-  background: #fff;
+  background: #ffffff;
   color: var(--danger-red);
   transform: scale(1.1);
 }
 
 .favorite-heart-btn.favorited {
   color: var(--danger-red);
-  background: #fff;
-  box-shadow: 0 4px 10px rgba(239, 68, 68, 0.2);
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.25);
 }
 
 .card-content {
@@ -790,10 +831,10 @@ onUnmounted(() => {
 }
 
 .card-title {
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 700;
   margin-bottom: 12px;
-  color: var(--dark-text);
+  color: var(--dark-slate);
   line-height: 1.4;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -807,7 +848,7 @@ onUnmounted(() => {
   gap: 8px;
   margin-bottom: 20px;
   font-size: 13.5px;
-  color: #64748b;
+  color: var(--text-muted);
   flex: 1;
 }
 
@@ -821,7 +862,7 @@ onUnmounted(() => {
 }
 
 .info-item i {
-  color: var(--primary-gold);
+  color: #d97706;
   width: 14px;
 }
 
@@ -840,23 +881,24 @@ onUnmounted(() => {
 }
 
 .btn-detail {
-  background-color: var(--dark-text);
-  color: white;
+  background-color: var(--dark-slate);
+  color: #ffffff;
   border: none;
   padding: 8px 16px;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
   font-size: 13px;
   font-weight: 600;
   display: flex;
   align-items: center;
   gap: 6px;
-  transition: all 0.3s ease;
+  transition: all 0.25s ease;
 }
 
 .btn-detail:hover {
   background-color: var(--primary-gold);
-  color: #fff;
+  color: var(--dark-slate);
+  transform: translateX(2px);
 }
 
 
@@ -869,11 +911,21 @@ onUnmounted(() => {
 
 .no-results-content {
   text-align: center;
-  background: white;
+  background: #ffffff;
   padding: 40px;
-  border-radius: 12px;
-  box-shadow: 0 4px 15px rgba(0,0,0,0.05);
-  max-width: 400px;
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
+  max-width: 420px;
+}
+
+.no-results-content h3 {
+  color: var(--dark-slate);
+  margin-bottom: 8px;
+}
+
+.no-results-content p {
+  color: var(--text-muted);
 }
 
 .icon-circle {
@@ -895,15 +947,15 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   padding: 60px 0;
-  color: #64748b;
+  color: var(--text-muted);
 }
 
 .loader {
-  border: 4px solid #f3f3f3;
+  border: 4px solid #f1f5f9;
   border-top: 4px solid var(--primary-gold);
   border-radius: 50%;
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   animation: spin 1s linear infinite;
   margin-bottom: 15px;
 }
@@ -920,15 +972,15 @@ onUnmounted(() => {
 }
 
 .page-btn {
-  min-width: 38px;
-  height: 38px;
-  padding: 0 10px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 12px;
   border: 1px solid #e2e8f0;
-  background-color: white;
-  border-radius: 8px;
+  background-color: #ffffff;
+  border-radius: 10px;
   cursor: pointer;
   font-weight: 600;
-  color: #64748b;
+  color: var(--text-muted);
   transition: all 0.2s ease;
   display: flex;
   align-items: center;
@@ -937,27 +989,28 @@ onUnmounted(() => {
 
 .page-btn:hover:not(:disabled) {
   border-color: var(--primary-gold);
-  color: var(--primary-gold);
+  color: #b45309;
 }
 
 .page-btn.active {
   background-color: var(--primary-gold);
   border-color: var(--primary-gold);
-  color: #fff;
-  box-shadow: 0 4px 10px rgba(229, 193, 88, 0.3);
+  color: var(--dark-slate);
+  font-weight: 800;
+  box-shadow: 0 4px 12px var(--gold-glow);
 }
 
 .page-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: not-allowed;
   background: #f8fafc;
 }
 
 
-/* ================= TIN TỨC ================= */
+/* ================= TIN TỨC (MÀU SÁNG TRANG NHÃ) ================= */
 .Housing_news {
-  padding-bottom: 60px;
-  background-color: #ffffff; 
+  padding-bottom: 70px;
+  background-color: var(--light-bg); 
 }
 
 .news-layout {
@@ -969,17 +1022,18 @@ onUnmounted(() => {
 .News-content {
   display: flex;
   gap: 20px;
-  padding: 15px;
-  border: 1px solid #f1f5f9;
-  border-radius: 12px;
-  background: #fff;
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: #ffffff;
   transition: all 0.3s ease;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
 }
 
 .News-content:hover {
-  box-shadow: 0 10px 25px rgba(0,0,0,0.06);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
   transform: translateY(-4px); 
-  border-color: #e2e8f0; 
+  border-color: #cbd5e1; 
 }
 
 .left-news-img-container {
@@ -987,7 +1041,7 @@ onUnmounted(() => {
   height: 120px;
   flex-shrink: 0;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: 10px;
 }
 
 :deep(.left-news-img-container img) {
@@ -1010,8 +1064,8 @@ onUnmounted(() => {
 
 .news-external-link {
   text-decoration: none;
-  color: var(--dark-text);
-  font-size: 16px; 
+  color: var(--dark-slate);
+  font-size: 15.5px; 
   font-weight: 600;
   line-height: 1.5;
   display: -webkit-box;
@@ -1019,16 +1073,16 @@ onUnmounted(() => {
   line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  transition: color 0.3s;
+  transition: color 0.25s ease;
 }
 
 .news-external-link:hover {
-  color: var(--primary-gold);
+  color: #b45309;
 }
 
 .news-time {
   font-size: 13px;
-  color: #94a3b8;
+  color: var(--text-muted);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1041,12 +1095,12 @@ onUnmounted(() => {
 }
 
 
-/* ================= GIỚI THIỆU ================= */
+/* ================= GIỚI THIỆU (PARALLAX SANG TRỌNG) ================= */
 .introduction {
-  padding: 80px 0;
-  background-image: linear-gradient(rgba(15, 23, 42, 0.85), rgba(15, 23, 42, 0.85)), url('../assets/img/anh_nha_nen.png');
+  padding: 90px 0;
+  background-image: linear-gradient(rgba(15, 23, 42, 0.88), rgba(15, 23, 42, 0.88)), url('../assets/img/anh_nha_nen.png');
   background-size: cover;
-  background-attachment: fixed; /* Tạo hiệu ứng parallax nhẹ */
+  background-attachment: fixed;
   background-position: center;
   color: #fff;
 }
@@ -1055,7 +1109,8 @@ onUnmounted(() => {
   text-align: center;
   font-size: 32px;
   margin-bottom: 50px;
-  font-weight: 700;
+  font-weight: 800;
+  color: #ffffff;
 }
 
 .intro-header h2 span {
@@ -1073,23 +1128,25 @@ onUnmounted(() => {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  background: rgba(255, 255, 255, 0.05);
-  padding: 30px 20px;
-  border-radius: 12px;
-  backdrop-filter: blur(5px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  transition: all 0.3s ease;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 32px 22px;
+  border-radius: 16px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: all 0.35s ease;
 }
 
 .Introduction_content:hover {
-  transform: translateY(-10px);
-  background: rgba(255, 255, 255, 0.1);
+  transform: translateY(-8px);
+  background: rgba(255, 255, 255, 0.12);
   border-color: var(--primary-gold);
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
 }
 
 .icon-wrapper {
-  width: 70px;
-  height: 70px;
+  width: 72px;
+  height: 72px;
   background: rgba(229, 193, 88, 0.2);
   border-radius: 50%;
   display: flex;
@@ -1102,6 +1159,7 @@ onUnmounted(() => {
 .Introduction_content:hover .icon-wrapper {
   background: var(--primary-gold);
   transform: rotateY(180deg);
+  box-shadow: 0 6px 20px var(--gold-glow);
 }
 
 .Introduction_content img {
@@ -1112,6 +1170,7 @@ onUnmounted(() => {
   font-size: 18px;
   margin-bottom: 10px;
   color: var(--primary-gold);
+  font-weight: 700;
 }
 
 .text_box p {
@@ -1123,7 +1182,7 @@ onUnmounted(() => {
 
 /* ================= RESPONSIVE ================= */
 @media (max-width: 768px) {
-  .search-section { margin-top: 20px; margin-bottom: 20px; } 
+  .search-section { margin-top: -20px; margin-bottom: 20px; } 
   .search-form { flex-direction: column; }
   .search-input-wrapper, .custom-select, .btn-search, .btn-reset { 
     width: 100%;

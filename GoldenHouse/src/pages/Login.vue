@@ -97,6 +97,7 @@ const handleLogin = async () => {
               placeholder="Nhập tên đăng nhập" 
               v-model="username" 
               @input="filterUsername"
+              autocomplete="username"
             >
           </div>
         </div>
@@ -111,6 +112,7 @@ const handleLogin = async () => {
               placeholder="Nhập mật khẩu" 
               v-model="password" 
               @input="filterpassword"
+              autocomplete="current-password"
             >
             <button type="button" class="eye-btn" @click="isShowpass = !isShowpass">
               <i class="fa-solid" :class="isShowpass ? 'fa-eye-slash' : 'fa-eye'"></i>
