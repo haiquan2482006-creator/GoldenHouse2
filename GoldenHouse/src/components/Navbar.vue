@@ -14,8 +14,6 @@ const currentUser = ref(null);
 const isDropdownOpen = ref(false);
 // Biến trạng thái bật/tắt menu mobile (hamburger)
 const isMobileMenuOpen = ref(false);
-// Biến trạng thái bật/tắt Sub-menu (Trang chủ)
-const isSubMenuOpen = ref(false);
 
 // Trạng thái yêu thích
 const isFavoritesOpen = ref(false);
@@ -370,7 +368,6 @@ const closeAllDropdowns = (e) => {
     isDropdownOpen.value = false;
     isNotifOpen.value = false;
     isFavoritesOpen.value = false;
-    isSubMenuOpen.value = false;
   }
 };
 
@@ -404,16 +401,10 @@ onUnmounted(() => {
   window.removeEventListener('click', closeAllDropdowns);
 });
 
-// Hàm bật/tắt Sub menu Trang chủ
-const toggleSubMenu = () => {
-  isSubMenuOpen.value = !isSubMenuOpen.value;
-};
-
 const toggleDropdown = () => {
   isDropdownOpen.value = !isDropdownOpen.value;
   isFavoritesOpen.value = false; // Đóng favorites nếu đang mở
   isNotifOpen.value = false;     // Đóng thông báo nếu đang mở
-  isSubMenuOpen.value = false;   // Đóng submenu nếu đang mở
 };
 
 const toggleMobileMenu = () => {
@@ -422,7 +413,6 @@ const toggleMobileMenu = () => {
 
 const closeMobileMenu = () => {
   isMobileMenuOpen.value = false;
-  isSubMenuOpen.value = false; // Khi đóng menu chính, đóng luôn menu con
 };
 
 const handleLogout = () => {
@@ -447,30 +437,11 @@ const handleLogout = () => {
         
         <ul class="menu" :class="{ 'menu-mobile-open': isMobileMenuOpen }">
           
-          <!-- Thay đổi nút Trang chủ thành dạng Toggle (Click để mở) -->
-          <li :class="{ 'dropdown-open': isSubMenuOpen }">
-            <a href="#" @click.prevent="toggleSubMenu" :class="{ 'active-link': isSubMenuOpen }">
-              <i class="fa-solid fa-house nav-icon"></i> Trang chủ <i class="fa-solid fa-chevron-down icon-small"></i>
-            </a>
-            <transition name="dropdown-fade">
-              <ul v-if="isSubMenuOpen" class="sub-menu">
-                <li @click="closeMobileMenu">
-                  <router-link to="/">
-                    <i class="fa-solid fa-arrow-left icon-sub"></i> Về trang chủ
-                  </router-link>
-                </li>
-                <li @click="closeMobileMenu">
-                  <router-link to="/about">
-                    <i class="fa-solid fa-shield-halved icon-sub"></i> Vì sao chọn chúng tôi
-                  </router-link>
-                </li>
-                <li @click="closeMobileMenu">
-                  <router-link to="/about">
-                    <i class="fa-solid fa-images icon-sub"></i> Hình ảnh dự án
-                  </router-link>
-                </li>
-              </ul>
-            </transition>
+          <!-- Nút Trang chủ -->
+          <li @click="closeMobileMenu">
+            <router-link to="/" active-class="active-link" exact-active-class="active-link">
+              <i class="fa-solid fa-house nav-icon"></i> Trang chủ
+            </router-link>
           </li>
 
           <!-- Các trang khác -->
@@ -1656,4 +1627,4 @@ const handleLogout = () => {
     font-size: 13px;
   }
 }
-</style>
+</style>

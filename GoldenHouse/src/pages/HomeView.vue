@@ -344,7 +344,7 @@ onUnmounted(() => {
                           <h3 class="card-title" :title="item.title">{{ item.title }}</h3>
                           <div class="card-info">
                               <span class="info-item" :title="item.address"><i class="fa-solid fa-location-dot"></i> {{ item.address }}</span>
-                              <span class="info-item"><i class="fa-solid fa-vector-square"></i> {{ item.area }}</span>
+                              <span class="info-item" :title="item.area ? item.area + ' m²' : ''"><i class="fa-solid fa-ruler-combined"></i> {{ item.area ? `${item.area} m²` : 'Chưa cập nhật' }}</span>
                           </div>
                           <div class="card-footer">
                               <span class="price">{{ formatPrice(item.price) }}</span>
@@ -741,20 +741,20 @@ onUnmounted(() => {
 }
 
 .project-card {
-  background: #ffffff;
+  background: #1e1e1e;
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
-  transition: all 0.35s cubic-bezier(0.165, 0.84, 0.44, 1);
-  border: 1px solid #e2e8f0;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  border: 1px solid rgba(255, 255, 255, 0.05);
   display: flex;
   flex-direction: column;
 }
 
 .project-card:hover {
-  transform: translateY(-6px); 
-  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
-  border-color: #cbd5e1;
+  transform: translateY(-8px);
+  border-color: rgba(229, 193, 88, 0.4);
+  box-shadow: 0 15px 35px rgba(229, 193, 88, 0.15);
 }
 
 .card-image {
@@ -772,7 +772,7 @@ onUnmounted(() => {
 }
 
 .project-card:hover .card-image img {
-  transform: scale(1.06);
+  transform: scale(1.08);
 }
 
 .badge-vip {
@@ -793,9 +793,9 @@ onUnmounted(() => {
   position: absolute;
   top: 14px;
   left: 14px;
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  color: #94a3b8;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #cbd5e1;
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -808,7 +808,7 @@ onUnmounted(() => {
   -webkit-backdrop-filter: blur(6px);
   z-index: 5;
   font-size: 15px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
 .favorite-heart-btn:hover {
@@ -824,17 +824,17 @@ onUnmounted(() => {
 }
 
 .card-content {
-  padding: 20px;
+  padding: 24px;
   display: flex;
   flex-direction: column;
   flex: 1;
 }
 
 .card-title {
-  font-size: 16.5px;
-  font-weight: 700;
+  font-size: 1.15rem;
+  font-weight: 600;
   margin-bottom: 12px;
-  color: var(--dark-slate);
+  color: #ffffff;
   line-height: 1.4;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -847,12 +847,13 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 8px;
   margin-bottom: 20px;
-  font-size: 13.5px;
-  color: var(--text-muted);
+  font-size: 0.9rem;
+  color: #a0a0a0;
   flex: 1;
 }
 
 .info-item {
+  color: #a0a0a0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -863,42 +864,44 @@ onUnmounted(() => {
 
 .info-item i {
   color: #d97706;
-  width: 14px;
+  width: 16px;
+  text-align: center;
+  flex-shrink: 0;
 }
 
 .card-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-top: 1px dashed #e2e8f0;
-  padding-top: 15px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  padding-top: 18px;
 }
 
 .price {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--danger-red); 
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #e5c158; 
 }
 
 .btn-detail {
-  background-color: var(--dark-slate);
-  color: #ffffff;
-  border: none;
-  padding: 8px 16px;
+  background: rgba(229, 193, 88, 0.1);
+  color: #e5c158;
+  border: 1.5px solid #e5c158;
+  padding: 8px 18px;
   border-radius: 8px;
-  cursor: pointer;
-  font-size: 13px;
+  font-size: 0.9rem;
   font-weight: 600;
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 6px;
-  transition: all 0.25s ease;
+  transition: all 0.3s ease;
 }
 
 .btn-detail:hover {
-  background-color: var(--primary-gold);
-  color: var(--dark-slate);
-  transform: translateX(2px);
+  background: #e5c158;
+  color: #121212;
+  transform: translateY(0);
 }
 
 
